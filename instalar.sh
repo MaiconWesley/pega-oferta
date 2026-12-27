@@ -32,7 +32,7 @@ echo "[3/4] Preparando o painel (um ou dois minutos, só na primeira vez)..."
 npm run build
 
 echo ""
-echo "[4/4] Subindo Pega Oferta (Painel + WhatsApp + Coletor 20s)..."
+echo "[4/4] Subindo Pega Oferta (Painel + WhatsApp)..."
 echo "Abra http://localhost:3000/instalar no navegador."
 echo ""
 
