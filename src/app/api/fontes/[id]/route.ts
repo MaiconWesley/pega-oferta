@@ -8,13 +8,16 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
   const db = getDb();
-  const body = await lerCorpo<{ ativa?: boolean; url?: string; nome?: string }>(req, "url", "nome");
+  const body = await lerCorpo<{ ativa?: boolean; url?: string; nome?: string; csv_preservar_link?: boolean }>(req, "url", "nome");
 
   if (typeof body.ativa === "boolean") {
     db.prepare("UPDATE fontes SET ativa = ? WHERE id = ?").run(body.ativa ? 1 : 0, id);
   }
   if (typeof body.url === "string") {
     db.prepare("UPDATE fontes SET url = ? WHERE id = ?").run(body.url.trim(), id);
+  }
+  if (typeof body.csv_preservar_link === "boolean") {
+    db.prepare("UPDATE fontes SET csv_preservar_link = ? WHERE id = ?").run(body.csv_preservar_link ? 1 : 0, id);
   }
   if (typeof body.nome === "string") {
     db.prepare("UPDATE fontes SET nome = ? WHERE id = ?").run(body.nome.trim(), id);

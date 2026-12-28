@@ -24,6 +24,7 @@ import { fetchSeguro } from "./rede-segura";
 import { finalizarLinkAfiliado } from "./shopee-api";
 import { ehFonteDeTerceiro, fontesTerceirosLiberadas } from "./termos";
 import { canalTelegramDaUrl, lerPostsDaPrevia, urlPreviaTelegram } from "./telegram-publico";
+import { ehUrlCsv, linkCsvPreservado, ofertasDoCsv, urlCsvCompartilhado } from "./fontes-csv";
 
 export interface ResultadoColeta {
   fonte_id: string;
@@ -805,6 +806,87 @@ async function coletarTelegramPublico(fonte: Fonte, marca: Marca, canal: string)
   }
 }
 
+/**
+ * CSV compartilhado (Drive/Sheets/.csv). Por padrao entra no MESMO fluxo das outras
+ * fontes: linkDaLojaComTag expande o link (encurtador/vitrine/link de outro afiliado),
+ * exige loja oficial, descarta link curto da Shopee que nao abre no produto e converte
+ * para a tag do usuario (finalizarLinkAfiliado gera o curto oficial se a API Shopee
+ * estiver ligada). Se a fonte estiver marcada csv_preservar_link (CSV alimentado pela
+ * propria API de afiliados do usuario), o link entra como esta, sem verificar/converter.
+ */
+async function coletarCsv(fonte: Fonte, marca: Marca): Promise<ResultadoColeta> {
+  const db = getDb();
+  const res: ResultadoColeta = { fonte_id: fonte.id, fonte_nome: fonte.nome, lidas: 0, novas: 0, duplicadas: 0, filtradas: 0 };
+  try {
+    const response = await fetchSeguro(urlCsvCompartilhado(fonte.url), {
+      signal: AbortSignal.timeout(15_000),
+      headers: { "User-Agent": "pega-oferta/1.0", Accept: "text/csv, text/plain, */*" },
+    });
+    if (!response.ok) return falhou(res, "O CSV", response.status);
+    const texto = await response.text();
+    if (/^\s*</.test(texto)) {
+      res.erro = "O link do CSV devolveu uma página, não o arquivo. Compartilhe o arquivo por link (leitura) e use o link dele.";
+      return res;
+    }
+    const ofertas = ofertasDoCsv(texto);
+    res.lidas = ofertas.length;
+    if (!ofertas.length) {
+      res.erro = "CSV sem linhas aproveitáveis (precisa de título, link e preço).";
+      return res;
+    }
+    const insertStmt = db.prepare(`
+      INSERT INTO ofertas (
+        id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
+        cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
+        cliques, exemplo, origem_label, texto_original, criado_em, enviada_em
+      ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, '', ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
+    `);
+    // Verificar abre link a link: teto por coleta (o resto entra na proxima, sem duplicar)
+    let verificacoes = 0;
+    for (const o of ofertas) {
+      const titulo = limparTituloOferta(o.titulo).slice(0, 140);
+      if (!titulo || o.preco <= 0 || !passaNosFiltros(titulo, o.preco, marca)) { res.filtradas++; continue; }
+      const hashDedup = o.id ? `csv:${o.id}` : extrairHashDedup(o.link, titulo);
+      if (jaExisteRecente(hashDedup, titulo, o.link, { origem: fonte.nome, preco: o.preco })) { res.duplicadas++; continue; }
+      const liberar = reservarDedup(hashDedup, titulo);
+      try {
+        let urlOriginal = o.link;
+        let urlAfiliado = o.link;
+        let loja: LojaDetectada = detectarLoja(o.link);
+        if (!linkCsvPreservado(fonte)) {
+          if (verificacoes >= 30) break;
+          verificacoes++;
+          const verificado = await linkDaLojaComTag(o.link, marca);
+          // Sem loja oficial / link curto de terceiro que nao abriu: filtrada, como no Promobit
+          if (!verificado) { res.filtradas++; continue; }
+          urlOriginal = verificado.urlLoja;
+          urlAfiliado = verificado.urlAfiliado;
+          loja = verificado.loja;
+          // O produto expandido pode ja ter entrado por outra fonte
+          const hashProduto = extrairHashDedup(urlOriginal, titulo);
+          if (hashProduto !== hashDedup && jaExisteRecente(hashProduto, titulo, urlOriginal, { origem: fonte.nome, preco: o.preco })) {
+            res.duplicadas++;
+            continue;
+          }
+        }
+        insertStmt.run(
+          gerarId("ofr"), marca.id, fonte.id, titulo,
+          loja !== "outra" ? loja : "shopee",
+          o.preco, urlOriginal, urlAfiliado, o.imagem, hashDedup,
+          o.categoria ? `${fonte.nome} · ${o.categoria}` : fonte.nome,
+          (o.descricao || titulo).slice(0, 500), o.criadoEm
+        );
+        registrarPrecoHistorico(hashDedup, o.preco);
+        res.novas++;
+      } finally { liberar(); }
+    }
+    return res;
+  } catch (err) {
+    res.erro = err instanceof Error ? err.message : "Erro ao ler o CSV.";
+    return res;
+  }
+}
+
 export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
   const db = getDb();
   const res: ResultadoColeta = {
@@ -849,6 +931,11 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
   const canalTelegram = /^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i.test(fonte.url) ? canalTelegramDaUrl(fonte.url) : null;
   if (canalTelegram) {
     return coletarTelegramPublico(fonte, marca, canalTelegram);
+  }
+
+  // CSV compartilhado do proprio usuario (Drive/Sheets/.csv)
+  if (fonte.tipo === "csv" || ehUrlCsv(fonte.url)) {
+    return coletarCsv(fonte, marca);
   }
 
   if (fonte.tipo !== "rss") {

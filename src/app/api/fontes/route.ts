@@ -3,6 +3,7 @@ import { comoEstaoAsFontes } from "@/lib/coleta";
 import { lerCorpo } from "@/lib/corpo";
 import { getDb, gerarId, normalizarUrlFonte, type Fonte } from "@/lib/db";
 import { lerBuscaMin, salvarBuscaMin } from "@/lib/db-v4";
+import { ehUrlCsv } from "@/lib/fontes-csv";
 
 export async function GET() {
   const db = getDb();
@@ -25,11 +26,12 @@ export async function POST(req: Request) {
   const db = getDb();
   const body = await lerCorpo<{
     nome?: string;
-    tipo?: "rss" | "espelho" | "webhook";
+    tipo?: "rss" | "csv" | "espelho" | "webhook";
     url?: string;
     loja_padrao?: string;
     marca_id?: string;
     intervalo_min?: number;
+    csv_preservar_link?: boolean;
   }>(req, "nome", "tipo", "url", "loja_padrao", "marca_id");
 
   if (!body.nome?.trim()) {
@@ -45,6 +47,8 @@ export async function POST(req: Request) {
     ).find((f) => normalizarUrlFonte(f.url) === chave);
     if (existente) {
       if (existente.ativa !== 1) db.prepare("UPDATE fontes SET ativa = 1 WHERE id = ?").run(existente.id);
+      if (typeof body.csv_preservar_link === "boolean")
+        db.prepare("UPDATE fontes SET csv_preservar_link = ? WHERE id = ?").run(body.csv_preservar_link ? 1 : 0, existente.id);
       const fonte = db.prepare("SELECT * FROM fontes WHERE id = ?").get(existente.id);
       return NextResponse.json({ fonte, ja_existia: true });
     }
@@ -56,16 +60,17 @@ export async function POST(req: Request) {
 
   const id = gerarId("fnt");
   db.prepare(`
-    INSERT INTO fontes (id, nome, tipo, url, loja_padrao, marca_id, ativa, intervalo_min, ultima_coleta, total_coletadas, criado_em)
-    VALUES (?, ?, ?, ?, ?, ?, 1, ?, NULL, 0, ?)
+    INSERT INTO fontes (id, nome, tipo, url, loja_padrao, marca_id, ativa, intervalo_min, csv_preservar_link, ultima_coleta, total_coletadas, criado_em)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, NULL, 0, ?)
   `).run(
     id,
     body.nome.trim(),
-    body.tipo || "rss",
+    body.tipo === "csv" || ehUrlCsv(body.url) ? "csv" : body.tipo || "rss",
     (body.url || "").trim(),
     body.loja_padrao || "outra",
     body.marca_id || marcaPadrao?.id || "mrc_principal",
     Number(body.intervalo_min) || 15,
+    body.csv_preservar_link ? 1 : 0,
     new Date().toISOString()
   );
 

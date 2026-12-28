@@ -33,12 +33,14 @@ export interface Marca {
 export interface Fonte {
   id: string;
   nome: string;
-  tipo: "rss" | "manual" | "espelho" | "webhook";
+  tipo: "rss" | "csv" | "manual" | "espelho" | "webhook";
   url: string;
   loja_padrao: string;
   marca_id: string;
   ativa: number;
   intervalo_min: number;
+  /** CSV: 1 = links ja sao do usuario (preservar); 0 = verificar/converter como as outras fontes. */
+  csv_preservar_link?: number;
   ultima_coleta: string | null;
   total_coletadas: number;
   criado_em: string;
@@ -216,6 +218,7 @@ export function getDb(): DatabaseSync {
       marca_id TEXT NOT NULL,
       ativa INTEGER NOT NULL DEFAULT 1,
       intervalo_min INTEGER NOT NULL DEFAULT 15,
+      csv_preservar_link INTEGER NOT NULL DEFAULT 0,
       ultima_coleta TEXT,
       total_coletadas INTEGER NOT NULL DEFAULT 0,
       criado_em TEXT NOT NULL
@@ -289,6 +292,11 @@ export function getDb(): DatabaseSync {
     );
   `);
 
+  try {
+    db.exec("ALTER TABLE fontes ADD COLUMN csv_preservar_link INTEGER NOT NULL DEFAULT 0");
+  } catch {
+    /* coluna ja existe */
+  }
   for (const coluna of ["msg_id", "instancia", "avisado_em"]) {
     try {
       db.exec(`ALTER TABLE envios ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);

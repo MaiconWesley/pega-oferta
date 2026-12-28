@@ -1,0 +1,82 @@
+# Pega Oferta multi-instancia: cada instancia tem porta, volume (banco/sessao)
+# e arquivo de ambiente proprios. Nada e compartilhado entre elas.
+#
+# Uso:
+#   cp .env.instancia.example .env.instancia1   # ajuste se quiser
+#   docker compose -f docker-compose.multi.yml up -d --build
+#   instancia1 http://127.0.0.1:3001 · instancia2 :3002 · instancia3 :3003
+# Para mais instancias, copie um bloco, troque nome/porta/volume/env_file.
+# Publicar na internet: proxy HTTPS (Caddy/Nginx) na frente de cada porta;
+# as portas ficam presas em 127.0.0.1 de proposito.
+
+x-pega-oferta: &pega-oferta
+  build: .
+  restart: unless-stopped
+  environment:
+    NODE_ENV: production
+    PORT: "3000"
+    PEGA_DADOS_DIR: /app/dados
+    PEGA_FUSO: America/Sao_Paulo
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 40s
+
+services:
+  instancia1:
+    <<: *pega-oferta
+    container_name: pega-oferta-1
+    ports:
+      - "127.0.0.1:${PEGA1_PORTA:-3001}:3000"
+    volumes:
+      - dados-instancia1:/app/dados
+    env_file:
+      - path: .env.instancia1
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      PEGA_DADOS_DIR: /app/dados
+      PEGA_FUSO: America/Sao_Paulo
+      NEXT_PUBLIC_APP_URL: ${PEGA1_URL:-http://localhost:3001}
+
+  instancia2:
+    <<: *pega-oferta
+    container_name: pega-oferta-2
+    ports:
+      - "127.0.0.1:${PEGA2_PORTA:-3002}:3000"
+    volumes:
+      - dados-instancia2:/app/dados
+    env_file:
+      - path: .env.instancia2
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      PEGA_DADOS_DIR: /app/dados
+      PEGA_FUSO: America/Sao_Paulo
+      NEXT_PUBLIC_APP_URL: ${PEGA2_URL:-http://localhost:3002}
+
+  instancia3:
+    <<: *pega-oferta
+    container_name: pega-oferta-3
+    ports:
+      - "127.0.0.1:${PEGA3_PORTA:-3003}:3000"
+    volumes:
+      - dados-instancia3:/app/dados
+    env_file:
+      - path: .env.instancia3
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      PEGA_DADOS_DIR: /app/dados
+      PEGA_FUSO: America/Sao_Paulo
+      NEXT_PUBLIC_APP_URL: ${PEGA3_URL:-http://localhost:3003}
+
+volumes:
+  dados-instancia1:
+  dados-instancia2:
+  dados-instancia3:

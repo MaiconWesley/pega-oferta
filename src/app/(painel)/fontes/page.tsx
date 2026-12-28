@@ -49,6 +49,7 @@ interface Fonte {
   tipo: string;
   url: string;
   ativa: number;
+  csv_preservar_link?: number;
   total_coletadas: number;
   ultima_coleta: string | null;
 }
@@ -73,7 +74,7 @@ function volta(iso: string) {
 
 export default function FontesPage() {
   const [fontes, setFontes] = useState<Fonte[]>([]);
-  const [paradas, setParadas] = useState<Paradas>({ sites: [], fontes: {} });
+  const [paradas, setParadas] = useState<Paradas>({ sites: [], fontes: {}, diagnostico: {} });
   const [buscaMin, setBuscaMin] = useState(0);
   const [waEstado, setWaEstado] = useState<string>("desconectado");
   const [grupos, setGrupos] = useState<GrupoWa[]>([]);
@@ -99,6 +100,11 @@ export default function FontesPage() {
   // Novo feed RSS
   const [rssNome, setRssNome] = useState("");
   const [rssUrl, setRssUrl] = useState("");
+  const [rssTipo, setRssTipo] = useState<"rss" | "csv">("rss");
+  const [csvPreservar, setCsvPreservar] = useState(false);
+  const [rastrearUrl, setRastrearUrl] = useState("");
+  const [candidatas, setCandidatas] = useState<Array<{ nome: string; url: string; tipo: string; motivo: string; ja_cadastrada: boolean }>>([]);
+  const [rastreando, setRastreando] = useState(false);
 
   const APIS_OFICIAIS = [
     { id: "awin", nome: "Awin", logo: "/logos/magalu.png", lojas: "Magalu, KaBuM, Nike, Casas Bahia", docUrl: "https://wiki.awin.com/index.php/API_get_promotions" },
@@ -320,20 +326,58 @@ export default function FontesPage() {
     await fetch("/api/fontes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nome: rssNome.trim(), tipo: "rss", url: urlDaFonte(rssUrl), intervalo_min: 15 }),
+      body: JSON.stringify({ nome: rssNome.trim(), tipo: rssTipo, url: rssTipo === "csv" ? rssUrl.trim() : urlDaFonte(rssUrl), intervalo_min: 15, csv_preservar_link: rssTipo === "csv" ? csvPreservar : undefined }),
     });
     setRssNome("");
     setRssUrl("");
+    setCsvPreservar(false);
     setFolha("");
     setAviso("Fonte ligada.");
     await carregar();
   }
 
+  async function alternarPreservarCsv(f: Fonte) {
+    setMexendo(f.id);
+    try {
+      await fetch(`/api/fontes/${encodeURIComponent(f.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv_preservar_link: f.csv_preservar_link !== 1 }),
+      });
+      setAviso(f.csv_preservar_link === 1 ? "CSV agora verifica e converte o link, como as outras fontes." : "Links desse CSV entram como estão (são seus).");
+      await carregar();
+    } finally { setMexendo(""); }
+  }
+
+  async function testar(id: string) {
+    setMexendo(id);
+    try {
+      const r = await fetch("/api/fontes/testar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+      const d = (await r.json().catch(() => ({}))) as { resultado?: { novas: number; lidas: number; duplicadas: number; erro?: string } };
+      const res = d.resultado;
+      setAviso(res?.erro ? res.erro : res ? `Teste: ${res.lidas} lidas, ${res.novas} novas, ${res.duplicadas} repetidas.` : "Não consegui testar.");
+      await carregar();
+    } finally { setMexendo(""); }
+  }
+
+  async function rastrear(e: React.FormEvent) {
+    e.preventDefault();
+    setRastreando(true);
+    try {
+      const r = await fetch("/api/fontes/rastrear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: rastrearUrl.trim() }) });
+      const d = (await r.json().catch(() => ({}))) as { candidatas?: typeof candidatas; erro?: string };
+      setCandidatas(d.candidatas || []);
+      setAviso(d.erro || (d.candidatas?.length ? `${d.candidatas.length} fonte(s) candidata(s). Nada foi ligado sozinho.` : "Nenhuma fonte encontrada nessa página."));
+    } finally { setRastreando(false); }
+  }
+
+  const diagDe = (url: string) => { const f = daUrl(url); return f ? paradas.diagnostico?.[f.id] : undefined; };
+
   const gruposFiltrados = grupos.filter((g) =>
     g.nome.toLowerCase().includes(buscaGrupo.trim().toLowerCase())
   );
 
-  const minhas = fontes.filter((f) => f.tipo === "rss" && !URLS_CATALOGO.has(f.url.toLowerCase()));
+  const minhas = fontes.filter((f) => (f.tipo === "rss" || f.tipo === "csv") && !URLS_CATALOGO.has(f.url.toLowerCase()));
   const ligadas = FONTES_GRATUITAS_BR.filter((f) => daUrl(f.url)?.ativa === 1).length;
   const doNicho = FONTES_GRATUITAS_BR.filter((f) => nichoCatalogo === "todos" || f.nicho === nichoCatalogo);
   const conectado = waEstado === "conectado";
@@ -344,7 +388,7 @@ export default function FontesPage() {
       <div className="tela ft">
         <div className="tela-topo">
           <button type="button" onClick={() => setFolha("nova")} className="fn-bot is-forte">
-            <Plus className="h-4 w-4" /> Site, RSS ou Telegram
+            <Plus className="h-4 w-4" /> Site, RSS, Telegram ou CSV
           </button>
           <button type="button" onClick={() => setFolha("navegando")} className="fn-bot">
             Pegar navegando
@@ -448,7 +492,7 @@ export default function FontesPage() {
                     <li key={item.url} className="is-junto">
                       <span className="min-w-0">
                         <b>{item.nome.replace(/^.*? · /, "")}</b>
-                        <small>{erroDe(item.url) ?? item.nome.split(" · ")[0]}</small>
+                        <small>{erroDe(item.url) ?? (diagDe(item.url) && diagDe(item.url)!.estado !== "ligada" ? diagDe(item.url)!.motivo : item.nome.split(" · ")[0])}</small>
                       </span>
                       <Chave ligada={daUrl(item.url)?.ativa === 1} rotulo={item.nome} disabled={mexendo === item.url} onClick={() => alternarFonte(item.nome, item.url)} />
                     </li>
@@ -473,9 +517,17 @@ export default function FontesPage() {
                     <li key={f.id} className="is-junto">
                       <span className="min-w-0">
                         <b className="block truncate">{f.nome}</b>
-                        <small className="truncate">{erroDe(f.url) ?? f.url.replace(/^https?:\/\//, "")}</small>
+                        <small className="truncate">{erroDe(f.url) ?? (paradas.diagnostico?.[f.id]?.motivo || f.url.replace(/^https?:\/\//, ""))}</small>
                       </span>
                       <span className="linhas-fim">
+                        {f.tipo === "csv" && (
+                          <button type="button" disabled={mexendo === f.id} onClick={() => alternarPreservarCsv(f)} title="Ligado: link do CSV entra como está. Desligado: verifica e converte para a sua tag, como as outras fontes.">
+                            {f.csv_preservar_link === 1 ? "Link meu: preservar" : "Verificar/converter link"}
+                          </button>
+                        )}
+                        <button type="button" disabled={mexendo === f.id} onClick={() => testar(f.id)}>
+                          {mexendo === f.id ? "Testando" : "Testar"}
+                        </button>
                         <button type="button" onClick={() => removerFonte(f.id)} className="is-perigo">
                           Tirar
                         </button>
@@ -487,6 +539,31 @@ export default function FontesPage() {
               </div>
           </section>
         )}
+        <section id="rastreador" className="ft-solta">
+          <h2>Rastreador de novas fontes</h2>
+          <div className="linhas">
+            <form onSubmit={rastrear} className="lado">
+              <input required value={rastrearUrl} onChange={(e) => setRastrearUrl(e.target.value)} placeholder="https://site-de-ofertas…" aria-label="Página para rastrear fontes" className="campo is-inteiro" />
+              <button type="submit" disabled={rastreando} className="fn-bot">{rastreando ? "Rastreando" : "Rastrear"}</button>
+            </form>
+            <p className="dica">Procura feed RSS/Atom, canal público do Telegram e CSV na página. Só sugere: nada é ligado sozinho.</p>
+            {candidatas.length > 0 && (
+              <ul>
+                {candidatas.map((c) => (
+                  <li key={c.url} className="is-junto">
+                    <span className="min-w-0">
+                      <b className="block truncate">{c.nome}</b>
+                      <small className="truncate">{`${c.motivo} ${c.url}`}</small>
+                    </span>
+                    <button type="button" disabled={c.ja_cadastrada || mexendo === c.url} onClick={() => alternarFonte(c.nome, c.url)}>
+                      {c.ja_cadastrada ? "Já cadastrada" : "Adicionar"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
         <section id="lojas" className="ft-solta">
           <h2>Direto das lojas</h2>
             <div className="linhas">
@@ -528,10 +605,26 @@ export default function FontesPage() {
                 <input required value={rssNome} onChange={(e) => setRssNome(e.target.value)} placeholder="Ofertas de informática" className="campo" />
               </label>
               <label>
-                Endereço do site, do RSS ou do canal
-                <input required value={rssUrl} onChange={(e) => setRssUrl(e.target.value)} placeholder="https://… ou @canal" className="campo" />
+                Tipo
+                <select value={rssTipo} onChange={(e) => setRssTipo(e.target.value as "rss" | "csv")} className="campo">
+                  <option value="rss">Site, RSS ou Telegram</option>
+                  <option value="csv">CSV compartilhado (Drive/Sheets)</option>
+                </select>
               </label>
-              <p className="dica">Do Telegram, só canal público. Pegar oferta de canal de outra pessoa é por sua conta e risco.</p>
+              <label>
+                {rssTipo === "csv" ? "Link do arquivo CSV compartilhado" : "Endereço do site, do RSS ou do canal"}
+                <input required value={rssUrl} onChange={(e) => setRssUrl(e.target.value)} placeholder={rssTipo === "csv" ? "https://drive.google.com/file/d/…" : "https://… ou @canal"} className="campo" />
+              </label>
+              {rssTipo === "csv" ? (
+                <>
+                  <label>
+                    <input type="checkbox" checked={csvPreservar} onChange={(e) => setCsvPreservar(e.target.checked)} /> Os links desse CSV já são meus (preservar, sem verificar)
+                  </label>
+                  <p className="dica">Compartilhe o arquivo por link (leitura). Sem marcar, cada link passa pela mesma verificação das outras fontes: abre até a loja e converte para a sua tag de afiliado. Marque só se o CSV já vier com os seus links (ex.: sua API de afiliados).</p>
+                </>
+              ) : (
+                <p className="dica">Do Telegram, só canal público. Pegar oferta de canal de outra pessoa é por sua conta e risco.</p>
+              )}
               <button type="submit" className="fn-bot is-forte">
                 Adicionar fonte
               </button>
