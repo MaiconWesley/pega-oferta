@@ -1,4 +1,4 @@
-import { erroTagMercadoLivre, normalizarTagMercadoLivre } from "@/lib/afiliado";
+import { erroLinkModeloBoticario, erroTagMercadoLivre, NOMES_PORTAIS_BOTICARIO, normalizarLinkModeloBoticario, normalizarTagMercadoLivre, PORTAIS_BOTICARIO, CAMPO_PORTAL_BOTICARIO } from "@/lib/afiliado";
 import { NextResponse } from "next/server";
 import { lerCorpo } from "@/lib/corpo";
 import { getDb, gerarId, type Marca } from "@/lib/db";
@@ -13,7 +13,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const db = getDb();
-  const body = await lerCorpo<Partial<Marca>>(req, "nome", "nichos", "palavras_bloqueadas", "amazon_tag", "shopee_id", "mercadolivre_tag", "aliexpress_id", "awin_id", "template_mensagem");
+  const body = await lerCorpo<Partial<Marca>>(req, "nome", "nichos", "palavras_bloqueadas", "amazon_tag", "shopee_id", "mercadolivre_tag", "aliexpress_id", "awin_id", "boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss", "template_mensagem");
   if (!body.nome?.trim()) {
     return NextResponse.json({ erro: "Nome da marca obrigatorio." }, { status: 400 });
   }
@@ -21,6 +21,13 @@ export async function POST(req: Request) {
   if (body.mercadolivre_tag !== undefined && erroMl) {
     return NextResponse.json({ erro: erroMl }, { status: 400 });
   }
+  for (const portal of PORTAIS_BOTICARIO) {
+    const campo = CAMPO_PORTAL_BOTICARIO[portal] as keyof Marca;
+    const erro = erroLinkModeloBoticario(body[campo] as string | undefined, NOMES_PORTAIS_BOTICARIO[portal]);
+    if (erro) return NextResponse.json({ erro }, { status: 400 });
+  }
+  const modelosBoticario = () =>
+    PORTAIS_BOTICARIO.map((p) => normalizarLinkModeloBoticario(body[CAMPO_PORTAL_BOTICARIO[p] as keyof Marca] as string | undefined));
 
   const id = gerarId("mrc");
   const slugBase = body.nome
@@ -35,12 +42,14 @@ export async function POST(req: Request) {
     body.template_mensagem ||
     "*{{titulo}}*\n\n{{bloco_preco}}\n{{bloco_cupom}}\nLoja: {{loja}}\nPegar oferta: {{link}}";
 
+  const [botOboticario, botEudora, botQdb, botBeleza, botVult, botOui, botTruss] = modelosBoticario();
   db.prepare(`
     INSERT INTO marcas (
       id, nome, slug, nichos, palavras_bloqueadas, preco_min, preco_max,
       amazon_tag, shopee_id, mercadolivre_tag, aliexpress_id, awin_id,
+      boticario_oboticario, boticario_eudora, boticario_qdb, boticario_belezanaweb, boticario_vult, boticario_oui, boticario_truss,
       template_mensagem, ativa, criado_em
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
   `).run(
     id,
     body.nome.trim(),
@@ -54,6 +63,13 @@ export async function POST(req: Request) {
     normalizarTagMercadoLivre(body.mercadolivre_tag),
     body.aliexpress_id || "",
     body.awin_id || "",
+    botOboticario,
+    botEudora,
+    botQdb,
+    botBeleza,
+    botVult,
+    botOui,
+    botTruss,
     templatePadrao,
     new Date().toISOString()
   );

@@ -97,6 +97,7 @@ export function RaioX({ o, ocupado, aoAgir }: { o: Dados; ocupado: string; aoAgi
         <div className={difere ? "is-pior" : naLoja ? "is-certo" : ""}>
           <dt>{o.lida_em ? `Na loja, ${quando(o.lida_em)}` : "Na loja"}</dt>
           <dd>{naLoja ? reais(o.preco_loja) : o.lida_em ? "Acabou" : "Não deu para ver"}</dd>
+          {naLoja && o.preco_loja_antigo > o.preco_loja && <small className="num">de {reais(o.preco_loja_antigo)}</small>}
         </div>
       </dl>
 
@@ -146,6 +147,66 @@ export function RaioX({ o, ocupado, aoAgir }: { o: Dados; ocupado: string; aoAgi
       </div>
 
       <div className="qb-dados">
+      {(() => {
+        const linhas: Array<{ rotulo: string; valor: string }> = [];
+        if (o.preco_anunciado > 0) linhas.push({ rotulo: "Na mensagem", valor: reais(o.preco_anunciado) });
+        if (naLoja) linhas.push({ rotulo: "Na loja agora", valor: reais(o.preco_loja) });
+        if (o.preco_loja_antigo > o.preco_loja && o.preco_loja > 0)
+          linhas.push({ rotulo: "De na loja", valor: reais(o.preco_loja_antigo) });
+        if (o.preco_loja_faixa)
+          linhas.push({
+            rotulo: "Variações na loja",
+            valor: `${reais(o.preco_loja_faixa.menor)} a ${reais(o.preco_loja_faixa.maior)}`,
+          });
+        if (naLoja && o.preco_anunciado > 0) {
+          const delta = o.preco_loja - o.preco_anunciado;
+          linhas.push({
+            rotulo: "Loja menos a mensagem",
+            valor: delta === 0 ? "Confere" : `${delta > 0 ? "+" : "−"}${reais(Math.abs(delta))}`,
+          });
+        }
+        if (o.cupom) linhas.push({ rotulo: "Cupom da mensagem", valor: o.cupom });
+        if (o.ficha?.cupom && o.ficha.cupom !== o.cupom) linhas.push({ rotulo: "Cupom na página", valor: o.ficha.cupom });
+        if (o.historico.leituras > 0)
+          linhas.push({
+            rotulo: "No histórico",
+            valor: `${reais(o.historico.menor)} a ${reais(o.historico.maior)} · comum ${reais(o.historico.comum)} (${o.historico.leituras} leituras, ${o.historico.dias} dias)`,
+          });
+        return linhas.length > 1 ? (
+          <section>
+            <h3>Todos os preços</h3>
+            <ul className="num qb-todosprecos">
+              {linhas.map((l) => (
+                <li key={l.rotulo}>
+                  <span>{l.rotulo}</span>
+                  <b>{l.valor}</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null;
+      })()}
+
+      {o.ficha && (o.ficha.estrelas > 0 || o.ficha.vendedor || o.ficha.compras_mes > 0 || o.ficha.categoria) && (
+        <section>
+          <h3>Na página da loja</h3>
+          <ul className="num qb-todosprecos">
+            {o.ficha.estrelas > 0 && (
+              <li><span>Avaliação</span><b>{o.ficha.estrelas.toLocaleString("pt-BR")} de 5{o.ficha.avaliacoes > 0 ? ` (${o.ficha.avaliacoes.toLocaleString("pt-BR")} avaliações)` : ""}</b></li>
+            )}
+            {o.ficha.compras_mes > 0 && (
+              <li><span>Compras no mês</span><b>{o.ficha.compras_mes.toLocaleString("pt-BR")}</b></li>
+            )}
+            {o.ficha.vendedor && (
+              <li><span>Vendedor</span><b>{o.ficha.vendedor}</b></li>
+            )}
+            {o.ficha.categoria && (
+              <li><span>Categoria</span><b>{o.ficha.categoria}</b></li>
+            )}
+          </ul>
+        </section>
+      )}
+
       <section>
         <h3>Caminho do link</h3>
         <ol className="qb-caminho">

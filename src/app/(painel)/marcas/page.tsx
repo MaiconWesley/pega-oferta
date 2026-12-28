@@ -23,7 +23,41 @@ interface Marca {
   mercadolivre_tag: string;
   aliexpress_id: string;
   awin_id: string;
+  boticario_oboticario: string;
+  boticario_eudora: string;
+  boticario_qdb: string;
+  boticario_belezanaweb: string;
+  boticario_vult: string;
+  boticario_oui: string;
+  boticario_truss: string;
   template_mensagem: string;
+}
+
+const PORTAIS_BOTICARIO_UI = [
+  { campo: "boticario_oboticario", nome: "O Boticário", host: "boticario.com.br", exemplo: "Cole um link seu gerado no Boticário" },
+  { campo: "boticario_eudora", nome: "Eudora", host: "eudora.com.br", exemplo: "Cole um link seu gerado na Eudora" },
+  { campo: "boticario_qdb", nome: "Quem Disse, Berenice?", host: "quemdisseberenice.com.br", exemplo: "Cole um link seu gerado na Quem Disse, Berenice?" },
+  { campo: "boticario_belezanaweb", nome: "Beleza na Web", host: "belezanaweb.com.br", exemplo: "Cole um link seu gerado na Beleza na Web" },
+  { campo: "boticario_vult", nome: "Vult", host: "vult.com.br", exemplo: "Cole um link seu gerado na Vult" },
+  { campo: "boticario_oui", nome: "Oui Paris", host: "ouiparis.com", exemplo: "Cole um link seu gerado na Oui" },
+  { campo: "boticario_truss", nome: "Truss Professional", host: "trussprofessional.com.br", exemplo: "Cole um link seu gerado na Truss" },
+] as const;
+type CampoPortalBoticario = (typeof PORTAIS_BOTICARIO_UI)[number]["campo"];
+
+/** Portal do Grupo Boticário pelo dominio do link colado (o campo certo do link-modelo). */
+function campoBoticarioDoLink(hostname: string, ued = ""): CampoPortalBoticario | null {
+  const host = (hostname || "").toLowerCase();
+  const destino = (ued || "").toLowerCase();
+  const bate = (d: string) => host === d || host.endsWith(`.${d}`) || destino.includes(d);
+  if (bate("awin1.com") && !/(boticario|eudora|quemdisse|qdb|belezanaweb|vult|ouiparis|truss)/.test(destino)) return null;
+  if (/(^|\.)(boticario|oboticario)\.com\.br$/.test(host) || /(boticario|oboticario)\.com\.br/.test(destino)) return "boticario_oboticario";
+  if (/(^|\.)eudora\.com\.br$/.test(host) || /eudora\.com\.br/.test(destino)) return "boticario_eudora";
+  if (/(^|\.)(quemdisseberenice|qdb)\.com\.br$/.test(host) || /(quemdisseberenice|qdb)\.com\.br/.test(destino)) return "boticario_qdb";
+  if (/(^|\.)belezanaweb\.com\.br$/.test(host) || /belezanaweb\.com\.br/.test(destino)) return "boticario_belezanaweb";
+  if (/(^|\.)vult\.com\.br$/.test(host) || /vult\.com\.br/.test(destino)) return "boticario_vult";
+  if (/(^|\.)ouiparis\.com$/.test(host) || /ouiparis\.com/.test(destino)) return "boticario_oui";
+  if (/(^|\.)trussprofessional\.com\.br$/.test(host) || /trussprofessional\.com\.br/.test(destino)) return "boticario_truss";
+  return null;
 }
 
 const PLACEHOLDERS = new Set(["suatag-20", "sua_tag_ml", "seu_id_shopee", "pegaoferta-20"]);
@@ -81,6 +115,21 @@ const LOJAS = [
     portal: "https://portals.aliexpress.com/",
     passos: ["Entre no AliExpress Portals.", "Copie a sua aff_short_key.", "Ou cole aqui um link gerado lá."],
     link: "https://s.click.aliexpress.com/e/_Dm9x1A",
+  },
+  {
+    id: "boticario",
+    nome: "Grupo Boticário",
+    logo: "/logos/boticario.svg",
+    campo: "boticario_oboticario",
+    rotulo: "Link seu de cada portal",
+    exemplo: "Cole um link gerado por você em cada portal",
+    portal: "https://www.boticario.com.br/",
+    passos: [
+      "Cada marca do grupo tem o seu portal e o seu jeito de gerar link: O Boticário, Eudora, Quem Disse, Berenice?, Beleza na Web, Vult, Oui Paris e Truss Professional.",
+      "Em cada portal, gere um link de produto com a sua conta de afiliado e cole aqui embaixo, no campo daquele portal. O sistema aprende o parâmetro da sua tag e troca só ele nos links novos que chegarem daquele portal.",
+      "Se já souber o parâmetro, pode colar direto param=valor (ex.: utm_source=sua_tag). Portal sem link colado fica sem comissão: o link sai limpo e a sala avisa.",
+    ],
+    link: "https://www.boticario.com.br/... (link gerado por você)",
   },
   {
     id: "awin",
@@ -170,6 +219,13 @@ export default function MarcasPage() {
           tipo: "ok",
           texto: "Achei o ID. Falta salvar.",
         });
+        return;
+      }
+
+      const campoBoticario = campoBoticarioDoLink(u.hostname, p.get("ued") || "");
+      if (campoBoticario) {
+        setSelecionada({ ...selecionada, [campoBoticario]: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei o portal desse link. Falta salvar." });
         return;
       }
 
@@ -311,13 +367,16 @@ export default function MarcasPage() {
           <>
             <ul className="af-etiquetas">
               {LOJAS.map((l) => {
-                const tem = isTagReal(guardada[l.campo]);
+                const ligadosBoticario =
+                  l.id === "boticario" ? PORTAIS_BOTICARIO_UI.filter((p) => isTagReal(guardada[p.campo])).length : 0;
+                const tem = l.id === "boticario" ? ligadosBoticario > 0 : isTagReal(guardada[l.campo]);
+                const texto = l.id === "boticario" ? (tem ? `${ligadosBoticario} portal(is) ligado(s)` : "Sem comissão") : tem ? guardada[l.campo] : "Sem comissão";
                 return (
                   <li key={l.id}>
                     <button type="button" onClick={() => abrir(l.id)} className={tem ? "" : "is-vazia"}>
                       <img src={l.logo} alt="" />
                       <b>{l.nome}</b>
-                      <span>{tem ? guardada[l.campo] : "Sem comissão"}</span>
+                      <span>{texto}</span>
                     </button>
                   </li>
                 );
@@ -375,10 +434,19 @@ export default function MarcasPage() {
       {selecionada && loja && (
         <Folha titulo={loja.nome} fechar={() => abrir("")}>
             <form onSubmit={salvar} className="formu">
-              <label>
-                {loja.rotulo}
-                <input value={isTagReal(selecionada[loja.campo]) ? selecionada[loja.campo] : ""} onChange={(e) => setSelecionada({ ...selecionada, [loja.campo]: e.target.value })} placeholder={loja.exemplo} className="campo" />
-              </label>
+              {loja.id === "boticario" ? (
+                PORTAIS_BOTICARIO_UI.map((p) => (
+                  <label key={p.campo}>
+                    {p.nome} ({p.host})
+                    <input value={isTagReal(selecionada[p.campo]) ? selecionada[p.campo] : ""} onChange={(e) => setSelecionada({ ...selecionada, [p.campo]: e.target.value })} placeholder={p.exemplo} className="campo" spellCheck={false} autoCapitalize="none" autoComplete="off" />
+                  </label>
+                ))
+              ) : (
+                <label>
+                  {loja.rotulo}
+                  <input value={isTagReal(selecionada[loja.campo]) ? selecionada[loja.campo] : ""} onChange={(e) => setSelecionada({ ...selecionada, [loja.campo]: e.target.value })} placeholder={loja.exemplo} className="campo" />
+                </label>
+              )}
               <label>
                 Ou cole um link seu, que eu acho a tag
                 <input value={linkColado} onChange={(e) => extrairTagDoLink(e.target.value)} placeholder={loja.link} className="campo" />

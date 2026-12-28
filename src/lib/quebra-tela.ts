@@ -6,6 +6,7 @@ import type { OpiniaoIa } from "./ia/tarefas";
 import { parsearTextoOferta } from "./parser";
 import { avaliar, getDbQuebra, historicoDoProduto, lerLista, lerNaLoja, lerRigor, montarCaminho, porQueNaoLe, type LinhaQuebra, type PassoDoLink } from "./quebra";
 import { iaLigada } from "./ia/config";
+import type { FichaLoja, LeituraLoja } from "./leitura-loja";
 import { chaveDoProduto, ESPERA_VOCE } from "./quebra-banco";
 import { resumirHistorico, type HistoricoPreco, type Motivo, type Rigor, type Veredito } from "./veredito";
 
@@ -19,6 +20,10 @@ export interface ItemQuebra {
   loja: string;
   preco: number;
   preco_antigo: number;
+  /** Preço que a mensagem anunciou quando entrou na sala (para a fila mostrar os dois lados). */
+  preco_anunciado: number;
+  /** Preço que a loja mostrou na última visita (0 = nao deu para ver). */
+  preco_loja: number;
   desconto: number;
   cupom: string;
   imagem_url: string;
@@ -34,8 +39,12 @@ export interface ItemQuebra {
 
 export interface RaioX extends ItemQuebra {
   url_loja: string;
-  preco_anunciado: number;
-  preco_loja: number;
+  /** O "de" da loja na mesma visita (0 = a loja nao mostrou). */
+  preco_loja_antigo: number;
+  /** Faixa de variacoes da loja, quando ela mostrou menor e maior (ex.: Shopee). */
+  preco_loja_faixa: { menor: number; maior: number } | null;
+  /** O que a pagina da loja diz do produto (estrelas, vendedor, cupom da pagina...). */
+  ficha: FichaLoja | null;
   lida_em: string;
   motivos: Motivo[];
   caminho: PassoDoLink[];
@@ -77,6 +86,8 @@ function item(l: Linha): ItemQuebra {
     loja: l.loja,
     preco: l.preco,
     preco_antigo: Number(l.preco_antigo) || 0,
+    preco_anunciado: Number(l.preco_anunciado) || 0,
+    preco_loja: Number(l.preco_loja) || 0,
     desconto: Number(l.desconto_pct) || 0,
     cupom: l.cupom,
     imagem_url: l.imagem_url,
@@ -136,11 +147,18 @@ export function raioX(id: string): RaioX | null {
   const db = getDbQuebra();
   const l = db.prepare(`SELECT ${CAMPOS} ${DE} WHERE q.oferta_id = ?`).get(id) as unknown as Linha | undefined;
   if (!l) return null;
+  const fichaRow = l.produto
+    ? (db.prepare("SELECT dados FROM fichas WHERE produto = ?").get(l.produto) as { dados: string } | undefined)
+    : undefined;
   return {
     ...item(l),
     url_loja: l.url_original,
-    preco_anunciado: l.preco_anunciado,
-    preco_loja: l.preco_loja,
+    preco_loja_antigo: Number(l.preco_loja_antigo) || 0,
+    preco_loja_faixa:
+      Number(l.preco_loja_min) > 0 && Number(l.preco_loja_max) > Number(l.preco_loja_min)
+        ? { menor: Number(l.preco_loja_min), maior: Number(l.preco_loja_max) }
+        : null,
+    ficha: fichaRow ? (JSON.parse(fichaRow.dados) as FichaLoja) : null,
     lida_em: l.lida_em,
     motivos: lerLista<Motivo>(l.motivos),
     caminho: lerLista<PassoDoLink>(l.caminho),
@@ -158,7 +176,7 @@ export async function quebrarTexto(texto: string): Promise<RaioX | { erro: strin
   if (!/^https?:/i.test(p.url_original)) return { erro: "Não achei link nessa mensagem." };
   const agora = new Date().toISOString();
   const o = { ...p, id: "", marca_id: marca.id, fonte_id: "fnt_manual", texto_original: texto, criado_em: agora, status: "nova", cliques: 0, exemplo: 0, enviada_em: null } as unknown as Oferta;
-  const leitura = linkDeLojaOficial(p.url_afiliado) ? await lerNaLoja(p.url_original, p.preco) : { estado: "sem_acesso" as const, preco: 0, preco_antigo: 0, motivo: "" };
+  const leitura: LeituraLoja = linkDeLojaOficial(p.url_afiliado) ? await lerNaLoja(p.url_original, p.preco) : { estado: "sem_acesso", preco: 0, preco_antigo: 0, motivo: "" };
   const j = avaliar(o, leitura);
   const motivos = j.motivos.filter((m) => m.texto);
   return {
@@ -167,6 +185,8 @@ export async function quebrarTexto(texto: string): Promise<RaioX | { erro: strin
     loja: p.loja,
     preco: j.preco,
     preco_antigo: j.preco_antigo,
+    preco_anunciado: p.preco,
+    preco_loja: leitura.preco,
     desconto: j.desconto,
     cupom: p.cupom,
     imagem_url: p.imagem_url,
@@ -178,8 +198,9 @@ export async function quebrarTexto(texto: string): Promise<RaioX | { erro: strin
     repetidas: 0,
     ia: null,
     url_loja: p.url_original,
-    preco_anunciado: p.preco,
-    preco_loja: leitura.preco,
+    preco_loja_antigo: leitura.preco_antigo || 0,
+    preco_loja_faixa: leitura.faixa || null,
+    ficha: leitura.ficha || null,
     lida_em: leitura.estado === "sem_acesso" ? "" : agora,
     motivos,
     caminho: montarCaminho(o, "Colada por você"),

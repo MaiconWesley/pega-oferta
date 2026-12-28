@@ -28,6 +28,9 @@ export function prepararQuebra(db: DatabaseSync) {
       caminho TEXT NOT NULL DEFAULT '[]',
       preco_anunciado REAL NOT NULL DEFAULT 0,
       preco_loja REAL NOT NULL DEFAULT 0,
+      preco_loja_antigo REAL NOT NULL DEFAULT 0,
+      preco_loja_min REAL NOT NULL DEFAULT 0,
+      preco_loja_max REAL NOT NULL DEFAULT 0,
       problema_link INTEGER NOT NULL DEFAULT 0,
       lida_em TEXT NOT NULL DEFAULT '',
       proxima_em TEXT NOT NULL DEFAULT '',
@@ -83,6 +86,14 @@ export function prepararQuebra(db: DatabaseSync) {
         DELETE FROM quebra_repetidas WHERE oferta_id = OLD.id;
       END;
   `);
+  // Todos os precos da visita a loja (banco antigo): o de antes e a faixa das variacoes
+  for (const coluna of ["preco_loja_antigo", "preco_loja_min", "preco_loja_max"]) {
+    try {
+      db.exec(`ALTER TABLE quebra ADD COLUMN ${coluna} REAL NOT NULL DEFAULT 0`);
+    } catch {
+      /* coluna ja existe */
+    }
+  }
   pronta = true;
   historicoPorProdutoUmaVez(db);
 }

@@ -134,6 +134,7 @@ fonte / grupo espelhado  →  limpa o texto  →  troca o link pela sua tag  →
 | Shopee | AppID + Secret da Open API (recomendado) ou o Affiliate ID | link curto oficial `s.shopee.com.br/...` (sem API: `utm_source=an_<ID>`) |
 | AliExpress | sua `aff_short_key` do Portals | deep link oficial `s.click.aliexpress.com/deep_link.htm` |
 | Awin | seu Publisher ID | troca o `awinaffid` mantendo a loja (`awinmid`). Serve na troca de link; ofertas Awin não vão para os grupos |
+| Grupo Boticário | um link gerado por você em cada portal (O Boticário, Eudora, Quem Disse Berenice?, Beleza na Web, Vult, Oui Paris, Truss) ou `param=valor` | o sistema aprende os parâmetros da sua tag daquele portal e reaplica nos links novos dele (fontes, WhatsApp, Telegram, sites e RSS). Portal sem link colado sai sem comissão |
 
 Cole em **Afiliado**. Não sabe qual é a sua? Gere um link no portal da loja e cole no **extrator**: ele acha a tag sozinho.
 

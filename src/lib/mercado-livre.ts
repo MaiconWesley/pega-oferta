@@ -67,6 +67,14 @@ function pausar(retryAfter: string | null) {
 
 async function pagina(): Promise<Page> {
   if (!estado.pegaMercadoLivre) {
+    // O perfil guarda os cookies da sessao logada do ML: equivale a senha da conta. Trava a pasta
+    // (no Windows fs.chmod e ignorado pelo sistema; vale o ACL da pasta dados).
+    try {
+      fs.mkdirSync(perfil, { recursive: true, mode: 0o700 });
+      if (process.platform !== "win32") fs.chmodSync(perfil, 0o700);
+    } catch {
+      /* sem permissao: segue */
+    }
     const contexto = await chromium.launchPersistentContext(perfil, {
       executablePath: localizarNavegador(process.env.PEGA_ML_BROWSER),
       headless: process.env.PEGA_ML_HEADLESS === "1",
@@ -92,7 +100,14 @@ export async function abrirLoginMercadoLivre() {
     if (estado.pegaMercadoLivreLogin) return "ja_aberto";
     const navegador = localizarNavegador(process.env.PEGA_ML_BROWSER);
     await estado.pegaMercadoLivre?.close();
-    fs.mkdirSync(perfil, { recursive: true });
+    fs.mkdirSync(perfil, { recursive: true, mode: 0o700 });
+    if (process.platform !== "win32") {
+      try {
+        fs.chmodSync(perfil, 0o700);
+      } catch {
+        /* sem permissao: segue */
+      }
+    }
     const login = spawn(navegador, [`--user-data-dir=${perfil}`, "--new-window", LOGIN], {
       detached: true,
       stdio: "ignore",

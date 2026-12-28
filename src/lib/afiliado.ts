@@ -9,6 +9,7 @@ export type LojaDetectada =
   | "shopee"
   | "aliexpress"
   | "awin"
+  | "boticario"
   | "outra";
 
 export const NOMES_LOJAS: Record<LojaDetectada, string> = {
@@ -17,11 +18,12 @@ export const NOMES_LOJAS: Record<LojaDetectada, string> = {
   shopee: "Shopee",
   aliexpress: "AliExpress",
   awin: "Awin",
+  boticario: "Grupo Boticário",
   outra: "Loja",
 };
 
 /** Lojas com link oficial de afiliado. So esses links vao para os grupos. */
-export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress"] as const;
+export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario"] as const;
 export type LojaOficial = (typeof LOJAS_OFICIAIS)[number];
 
 export function ehLojaOficial(loja: string): loja is LojaOficial {
@@ -60,7 +62,58 @@ const DOMINIOS_LOJA: Record<LojaOficial, readonly string[]> = {
     "shopee.com.my", "shopee.ph", "shopee.sg", "shopee.co.th", "shopee.tw", "shopee.vn",
   ],
   aliexpress: ["aliexpress.com", "aliexpress.us", "aliexpress.ru"],
+  // Grupo Boticário: cada marca tem o seu portal (o link-modelo e por portal, ver abaixo).
+  // oboticario.com.br hoje redireciona para boticario.com.br; os dois ficam na lista fixa.
+  boticario: [
+    "boticario.com.br", "oboticario.com.br", "eudora.com.br", "quemdisseberenice.com.br",
+    "qdb.com.br", "belezanaweb.com.br", "vult.com.br", "ouiparis.com", "trussprofessional.com.br",
+  ],
 };
+
+/** Portal do Grupo Boticário dono do link (a tag e configurada por portal). null = nao e do grupo. */
+export type PortalBoticario = "oboticario" | "eudora" | "qdb" | "belezanaweb" | "vult" | "oui" | "truss";
+
+const DOMINIOS_PORTAL_BOTICARIO: Array<[PortalBoticario, readonly string[]]> = [
+  ["oboticario", ["boticario.com.br", "oboticario.com.br"]],
+  ["eudora", ["eudora.com.br"]],
+  ["qdb", ["quemdisseberenice.com.br", "qdb.com.br"]],
+  ["belezanaweb", ["belezanaweb.com.br"]],
+  ["vult", ["vult.com.br"]],
+  ["oui", ["ouiparis.com"]],
+  ["truss", ["trussprofessional.com.br"]],
+];
+
+export const PORTAIS_BOTICARIO: PortalBoticario[] = DOMINIOS_PORTAL_BOTICARIO.map(([p]) => p);
+
+export const NOMES_PORTAIS_BOTICARIO: Record<PortalBoticario, string> = {
+  oboticario: "O Boticário",
+  eudora: "Eudora",
+  qdb: "Quem Disse, Berenice?",
+  belezanaweb: "Beleza na Web",
+  vult: "Vult",
+  oui: "Oui Paris",
+  truss: "Truss Professional",
+};
+
+/** Campo da marca onde mora o link-modelo de cada portal. */
+export const CAMPO_PORTAL_BOTICARIO: Record<PortalBoticario, string> = {
+  oboticario: "boticario_oboticario",
+  eudora: "boticario_eudora",
+  qdb: "boticario_qdb",
+  belezanaweb: "boticario_belezanaweb",
+  vult: "boticario_vult",
+  oui: "boticario_oui",
+  truss: "boticario_truss",
+};
+
+export function portalBoticario(urlStr: string): PortalBoticario | null {
+  const h = hostDoLink(urlStr).replace(/\.$/, "").replace(/^www\./, "");
+  if (!h) return null;
+  for (const [portal, dominios] of DOMINIOS_PORTAL_BOTICARIO) {
+    if (dominios.some((d) => h === d || h.endsWith(`.${d}`))) return portal;
+  }
+  return null;
+}
 
 /** Site da loja de verdade (onde fica a pagina do produto): o dominio oficial ou um subdominio dele. */
 function hostDeLoja(host: string): LojaOficial | null {
@@ -100,6 +153,15 @@ export function linkDeLojaOficial(url: string | null | undefined): boolean {
   if (!host) return false;
   if (/^s\.shopee\.com\.br$/.test(host)) return true;
   if (/^s\.click\.aliexpress\.com$/.test(host)) return /\/deep_link\.htm/i.test(u);
+  // Awin montado por nos (ex.: Grupo Boticario via Awin): oficial se o destino (ued) e pagina de loja
+  if (/(^|\.)(awin1\.com|tidd\.ly)$/.test(host)) {
+    try {
+      const destino = new URL(u).searchParams.get("ued") || "";
+      return Boolean(destino && hostDeLoja(hostDoLink(destino)));
+    } catch {
+      return false;
+    }
+  }
   if (!hostDeLoja(host)) return false;
   if (/mercadoli[vb]re\.com(\.[a-z]{2})?\/(sec|social)\//i.test(u)) return false;
   return true;
@@ -119,6 +181,8 @@ export function ehPaginaDeProduto(url: string): boolean {
   if (loja === "amazon") return /\/(dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(url);
   if (loja === "mercadolivre") return /\/p\/MLB\d+|\/up\/MLBU\d+|MLB-?\d{7,}/i.test(url) && !ehVitrineML(url);
   if (loja === "shopee") return /-i\.\d+\.\d+|\/product\/\d+\/\d+/.test(url);
+  // Portais do Grupo Boticário sao VTEX: pagina de produto termina em /p (ou /p/<id>)
+  if (loja === "boticario") return /\/p(?:\/[a-z0-9-]+)?\/?(?:[?#]|$)/i.test(url) || /\/produto\//i.test(url);
   return /\/item\/\d+\.html/.test(url);
 }
 
@@ -200,6 +264,8 @@ function produtoUnicoNoHtml(html: string): string | null {
     [/https?:\/\/produto\.mercadolivre\.com\.br\/(MLB-\d+)[^"'\s<>?#]*/gi, (m) => [`ml:${m[1]}`, m[0]]],
     [/https?:\/\/(?:www\.)?shopee\.com\.br\/[^"'\s<>?#]*-i\.(\d+)\.(\d+)/gi, (m) => [`shp:${m[2]}`, m[0]]],
     [/https?:\/\/(?:[a-z]{2,3}\.)?aliexpress\.com\/item\/(\d+)\.html/gi, (m) => [`ali:${m[1]}`, m[0]]],
+    // Grupo Boticario (VTEX): pagina-agregadora com um unico produto /p dentro (sites/RSS de ofertas)
+    [/https?:\/\/(?:www\.)?(?:(?:boticario|oboticario|eudora|quemdisseberenice|qdb|belezanaweb|vult|trussprofessional)\.com\.br|ouiparis\.com)\/[^"'\s<>?#]*\/p(?:[^"'\s<>?#]*)?/gi, (m) => [`bot:${m[0]}`, m[0]]],
   ];
   for (const [re, f] of padroes) {
     for (const m of texto.matchAll(re)) {
@@ -248,7 +314,7 @@ export function tagNoLink(url: string): string {
     const q = new URL(url).searchParams;
     const shopee = q.get("utm_source") || "";
     return (
-      q.get("tag") || q.get("matt_word") || (/^an_/.test(shopee) ? shopee.slice(3) : "") || q.get("aff_short_key") || q.get("aff_fcid")?.slice(0, 10) || ""
+      q.get("tag") || q.get("matt_word") || (/^an_/.test(shopee) ? shopee.slice(3) : "") || q.get("aff_short_key") || q.get("aff_fcid")?.slice(0, 10) || q.get("af_id") || q.get("aff_id") || q.get("pub_id") || ""
     ).slice(0, 60);
   } catch {
     return "";
@@ -406,11 +472,100 @@ export function normalizarTagMercadoLivre(valor?: string | null): string {
   return t.word || t.tool;
 }
 
+/**
+ * Link-modelo do Grupo Boticário, por portal. Cada portal gera o link de um jeito (parametro
+ * proprio, Awin, agregador), entao em vez de adivinhar o formato a pessoa cola em Afiliado um
+ * link que ela mesma gerou naquele portal: o sistema aprende quais parametros carregam a tag
+ * dela e reaplica esses parametros (com os valores dela) em todo link novo daquele portal.
+ * Aceita tambem "param=valor" direto, para quem ja sabe o parametro do portal.
+ */
+export type LinkModeloBoticario =
+  | { tipo: "vazio" }
+  | { tipo: "invalido" }
+  | { tipo: "params"; pares: Array<[string, string]> }
+  | { tipo: "awin"; mid: string; aff: string };
+
+/** Parametro de sessao/anuncio que nada tem a ver com afiliado: nao entra no modelo aprendido. */
+const PARAMS_VOLATEIS_BOTICARIO = new Set([
+  "fbclid", "gclid", "msclkid", "dclid", "_gl", "_ga", "_gac", "srsltid", "igshid", "mc_eid",
+  "yclid", "wbraid", "gbraid", "_kx", "udec", "hsa_acc", "hsa_cam", "hsa_grp", "hsa_ad", "hsa_src",
+]);
+
+export function lerLinkModeloBoticario(valor?: string | null): LinkModeloBoticario {
+  const limpa = tagValida(valor);
+  if (!limpa) return { tipo: "vazio" };
+  let paresBrutos: Array<[string, string]> = [];
+  if (/^https?:\/\//i.test(limpa)) {
+    let u: URL;
+    try {
+      u = new URL(limpa);
+    } catch {
+      return { tipo: "invalido" };
+    }
+    if (/(^|\.)(awin1\.com|tidd\.ly)$/i.test(u.hostname)) {
+      const mid = (u.searchParams.get("awinmid") || u.searchParams.get("mid") || "").trim();
+      const aff = (u.searchParams.get("awinaffid") || "").trim();
+      return mid && aff ? { tipo: "awin", mid: mid.slice(0, 40), aff: aff.slice(0, 40) } : { tipo: "invalido" };
+    }
+    paresBrutos = Array.from(u.searchParams.entries());
+  } else if (limpa.includes("=")) {
+    paresBrutos = Array.from(new URLSearchParams(limpa.replace(/^\?/, "")).entries());
+  } else {
+    return { tipo: "invalido" };
+  }
+  const vistos = new Set<string>();
+  const pares: Array<[string, string]> = [];
+  for (const [kBruta, vBruto] of paresBrutos) {
+    const k = kBruta.trim();
+    const v = (vBruto || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(k) || !v || PARAMS_VOLATEIS_BOTICARIO.has(k.toLowerCase())) continue;
+    if (vistos.has(k.toLowerCase())) continue;
+    vistos.add(k.toLowerCase());
+    pares.push([k, v.slice(0, 200)]);
+    if (pares.length >= 6) break;
+  }
+  return pares.length ? { tipo: "params", pares } : { tipo: "invalido" };
+}
+
+/** Forma guardada no banco: "param=valor&..." ou a URL Awin com mid/aff (sem o produto do exemplo). */
+export function normalizarLinkModeloBoticario(valor?: string | null): string {
+  const m = lerLinkModeloBoticario(valor);
+  if (m.tipo === "params") return m.pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  if (m.tipo === "awin") {
+    return `https://www.awin1.com/cread.php?awinmid=${encodeURIComponent(m.mid)}&awinaffid=${encodeURIComponent(m.aff)}`;
+  }
+  return "";
+}
+
+/** Mensagem quando o que foi colado nao da para aprender (null = ok ou vazio). */
+export function erroLinkModeloBoticario(valor?: string | null, portal = "portal"): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto)) return null;
+  if (lerLinkModeloBoticario(bruto).tipo !== "invalido") return null;
+  return `Não consegui aprender a sua tag desse link (${portal}). Cole um link que o portal gerou para você já com a sua tag, ou o trecho param=valor (ex.: utm_source=sua_tag).`;
+}
+
+type MarcaComBoticario = Partial<Record<string, string>>;
+
+export function valorModeloBoticario(marca: MarcaComBoticario | null | undefined, portal: PortalBoticario): string {
+  if (!marca) return "";
+  switch (portal) {
+    case "oboticario": return marca.boticario_oboticario || "";
+    case "eudora": return marca.boticario_eudora || "";
+    case "qdb": return marca.boticario_qdb || "";
+    case "belezanaweb": return marca.boticario_belezanaweb || "";
+    case "vult": return marca.boticario_vult || "";
+    case "oui": return marca.boticario_oui || "";
+    case "truss": return marca.boticario_truss || "";
+  }
+}
+
 export function converterLinkAfiliado(
   urlExpandida: string,
   marca: Pick<
     Marca,
-    "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id" | "awin_id"
+    | "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id" | "awin_id"
+    | "boticario_oboticario" | "boticario_eudora" | "boticario_qdb" | "boticario_belezanaweb" | "boticario_vult" | "boticario_oui" | "boticario_truss"
   >
 ): { urlAfiliado: string; loja: LojaDetectada; convertido: boolean } {
   const loja = detectarLoja(urlExpandida);
@@ -504,6 +659,32 @@ export function converterLinkAfiliado(
       };
     }
 
+    // Grupo Boticário: reaplica os parametros do link-modelo daquele portal (os valores sao
+    // os seus, aprendidos do link que voce colou). Tira antes qualquer parametro de afiliado
+    // conhecido, dos seus outros portais ou de outro afiliado, para nao duplicar rastreio.
+    if (loja === "boticario") {
+      const portal = portalBoticario(urlExpandida);
+      const modelo = portal ? lerLinkModeloBoticario(valorModeloBoticario(marca, portal)) : ({ tipo: "vazio" } as LinkModeloBoticario);
+      if (!portal || (modelo.tipo !== "params" && modelo.tipo !== "awin")) {
+        return { urlAfiliado: u.toString(), loja, convertido: false };
+      }
+      for (const p of ["af_id", "aff_id", "affiliate_id", "pub_id", "publisher_id"]) u.searchParams.delete(p);
+      for (const outro of PORTAIS_BOTICARIO) {
+        const m2 = lerLinkModeloBoticario(valorModeloBoticario(marca, outro));
+        if (m2.tipo === "params") for (const [k] of m2.pares) u.searchParams.delete(k);
+      }
+      if (modelo.tipo === "awin") {
+        const alvo = `${u.origin}${u.pathname}`;
+        return {
+          urlAfiliado: `https://www.awin1.com/cread.php?awinmid=${encodeURIComponent(modelo.mid)}&awinaffid=${encodeURIComponent(modelo.aff)}&ued=${encodeURIComponent(alvo)}`,
+          loja,
+          convertido: true,
+        };
+      }
+      for (const [k, v] of modelo.pares) u.searchParams.set(k, v);
+      return { urlAfiliado: u.toString(), loja, convertido: true };
+    }
+
     // Awin: o link ja traz o ID da loja (awinmid). Mantem a loja e troca so o
     // afiliado (awinaffid) pelo seu Publisher ID.
     if (awin && loja === "awin") {
@@ -544,7 +725,11 @@ export function linkCurtoShopee(url: string): boolean {
  */
 export function linkComTagDoUsuario(
   url: string | null | undefined,
-  marca: Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"> | null | undefined,
+  marca: Pick<
+    Marca,
+    | "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"
+    | "boticario_oboticario" | "boticario_eudora" | "boticario_qdb" | "boticario_belezanaweb" | "boticario_vult" | "boticario_oui" | "boticario_truss"
+  > | null | undefined,
   opcoes: { shopeeApiAtiva: boolean; urlOriginal?: string | null }
 ): boolean {
   if (!url || !marca) return false;
@@ -585,6 +770,18 @@ export function linkComTagDoUsuario(
       u.hostname === "s.click.aliexpress.com" &&
       u.searchParams.get("aff_short_key") === id
     );
+  }
+  // Link do Grupo Boticario montado via Awin chega com host awin1: o portal e o do destino (ued)
+  if (loja === "boticario" || (loja === "awin" && portalBoticario(u.searchParams.get("ued") || ""))) {
+    const portal = portalBoticario(url) || portalBoticario(u.searchParams.get("ued") || "");
+    if (!portal) return false;
+    const modelo = lerLinkModeloBoticario(valorModeloBoticario(marca, portal));
+    if (modelo.tipo === "params") return modelo.pares.every(([k, v]) => u.searchParams.get(k) === v);
+    if (modelo.tipo === "awin") {
+      if (!/(^|\.)awin1\.com$/i.test(u.hostname) || u.searchParams.get("awinaffid") !== modelo.aff) return false;
+      return portalBoticario(u.searchParams.get("ued") || "") === portal;
+    }
+    return false;
   }
   return false;
 }

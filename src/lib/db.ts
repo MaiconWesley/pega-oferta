@@ -16,6 +16,14 @@ export interface Marca {
   mercadolivre_tag: string;
   aliexpress_id: string;
   awin_id: string;
+  /** Grupo Boticário: link-modelo (ou param=valor) de cada portal. "" = portal sem tag ligada. */
+  boticario_oboticario: string;
+  boticario_eudora: string;
+  boticario_qdb: string;
+  boticario_belezanaweb: string;
+  boticario_vult: string;
+  boticario_oui: string;
+  boticario_truss: string;
   template_mensagem: string;
   ativa: number;
   criado_em: string;
@@ -186,6 +194,13 @@ export function getDb(): DatabaseSync {
       mercadolivre_tag TEXT NOT NULL DEFAULT '',
       aliexpress_id TEXT NOT NULL DEFAULT '',
       awin_id TEXT NOT NULL DEFAULT '',
+      boticario_oboticario TEXT NOT NULL DEFAULT '',
+      boticario_eudora TEXT NOT NULL DEFAULT '',
+      boticario_qdb TEXT NOT NULL DEFAULT '',
+      boticario_belezanaweb TEXT NOT NULL DEFAULT '',
+      boticario_vult TEXT NOT NULL DEFAULT '',
+      boticario_oui TEXT NOT NULL DEFAULT '',
+      boticario_truss TEXT NOT NULL DEFAULT '',
       template_mensagem TEXT NOT NULL,
       ativa INTEGER NOT NULL DEFAULT 1,
       criado_em TEXT NOT NULL
@@ -276,6 +291,15 @@ export function getDb(): DatabaseSync {
   for (const coluna of ["msg_id", "instancia", "avisado_em"]) {
     try {
       db.exec(`ALTER TABLE envios ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);
+    } catch {
+      /* coluna ja existe */
+    }
+  }
+
+  // Grupo Boticário: um link-modelo por portal (banco antigo ganha as colunas vazias)
+  for (const coluna of ["boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss"]) {
+    try {
+      db.exec(`ALTER TABLE marcas ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);
     } catch {
       /* coluna ja existe */
     }

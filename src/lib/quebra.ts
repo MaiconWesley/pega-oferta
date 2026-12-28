@@ -5,6 +5,7 @@ import { acabou, lerPaginaAmazon, lida, semAcesso, type LeituraLoja } from "./le
 import { lerEstadoMercadoLivre, lerProdutoMercadoLivre } from "./mercado-livre";
 import { chaveDoProduto, ESPERA_VOCE, prepararQuebra } from "./quebra-banco";
 import { fetchSeguro } from "./rede-segura";
+import { extrairMetadadosUrl } from "./scraper-og";
 import { credenciaisShopee, precoProdutoShopee } from "./shopee-api";
 import { julgar, passaSozinha, resumirHistorico, type Motivo, type Rigor, type Veredito } from "./veredito";
 
@@ -17,6 +18,7 @@ export interface PassoDoLink {
 
 export interface LinhaQuebra {
   oferta_id: string;
+  produto: string;
   veredito: Veredito | "";
   passa: number | null;
   decisao: "" | "liberada" | "fora";
@@ -24,6 +26,11 @@ export interface LinhaQuebra {
   caminho: string;
   preco_anunciado: number;
   preco_loja: number;
+  /** O "de" que a loja mostrou na mesma visita (0 = a loja nao mostrou). */
+  preco_loja_antigo: number;
+  /** Faixa de variacoes da loja (Shopee): 0 = produto de preco unico. */
+  preco_loja_min: number;
+  preco_loja_max: number;
   problema_link: number;
   lida_em: string;
   proxima_em: string;
@@ -121,6 +128,8 @@ export function porQueNaoLe(loja: string): string {
     return e === "pausado" ? "O Mercado Livre pediu para esperar" : "";
   }
   if (loja === "shopee") return credenciaisShopee() ? "" : "Ligue a API da Shopee para conferir";
+  // Grupo Boticário nao tem API de afiliado aqui: vale o preco estruturado da pagina do produto
+  if (loja === "boticario") return "";
   return `${NOMES_LOJAS[loja as LojaDetectada] || "Essa loja"} não mostra o preço para conferir`;
 }
 
@@ -138,11 +147,20 @@ export async function lerNaLoja(url: string, precoAnunciado = 0): Promise<Leitur
     if (!p) return semAcesso("O Mercado Livre não abriu a página");
     return p.acabou ? acabou("Acabou no Mercado Livre") : lida(p.preco, p.preco_antigo);
   }
+  if (loja === "boticario") {
+    // Sem API publica do grupo: o preco vem da propria pagina (meta product:price / JSON-LD),
+    // pela mesma leitura segura usada para foto e titulo. Se o portal barrar (403 de bot), fica sem conferir.
+    const meta = await extrairMetadadosUrl(url).catch(() => null);
+    if (!meta || !(meta.precoAtual > 0)) return semAcesso("A página do Grupo Boticário não mostrou o preço para conferir");
+    return lida(meta.precoAtual, meta.precoAntigo);
+  }
   const s = await precoProdutoShopee(url);
   if (!s) return semAcesso("A Shopee não respondeu");
   if (!s.existe) return semAcesso("Esse produto não está na API da Shopee");
-  // Produto com variacoes: vale o anunciado se ele cabe na faixa da loja
-  return lida(precoAnunciado >= s.menor && precoAnunciado <= s.maior ? precoAnunciado : s.menor);
+  // Produto com variacoes: vale o anunciado se ele cabe na faixa da loja; a faixa fica guardada para a sala mostrar
+  const preco = precoAnunciado >= s.menor && precoAnunciado <= s.maior ? precoAnunciado : s.menor;
+  const leitura = lida(preco);
+  return s.maior > s.menor ? { ...leitura, faixa: { menor: s.menor, maior: s.maior } } : leitura;
 }
 
 // ---------- Julgar uma oferta ----------
@@ -249,7 +267,11 @@ export async function quebrar(ofertaId: string): Promise<LinhaQuebra | null> {
   const caminho = antigos.length ? antigos : montarCaminho(o, nomeDaOrigem(o));
   if (antigos.length) caminho[caminho.length - 1] = montarCaminho(o, "").at(-1)!;
   db.prepare(
-    `UPDATE quebra SET produto = ?, veredito = ?, passa = ?, motivos = ?, caminho = ?, preco_loja = ?, problema_link = ?,
+    `UPDATE quebra SET produto = ?, veredito = ?, passa = ?, motivos = ?, caminho = ?, preco_loja = ?,
+       preco_loja_antigo = CASE WHEN ? THEN ? ELSE preco_loja_antigo END,
+       preco_loja_min = CASE WHEN ? THEN ? ELSE preco_loja_min END,
+       preco_loja_max = CASE WHEN ? THEN ? ELSE preco_loja_max END,
+       problema_link = ?,
        lida_em = CASE WHEN ? THEN ? ELSE lida_em END, proxima_em = ?, tentativas = ?,
        ia = CASE WHEN motivos = ? THEN ia ELSE '' END WHERE oferta_id = ?`
   ).run(
@@ -259,6 +281,12 @@ export async function quebrar(ofertaId: string): Promise<LinhaQuebra | null> {
     JSON.stringify(j.motivos.filter((m) => m.texto)),
     JSON.stringify(caminho),
     leitura.preco,
+    Number(leitura.estado === "lida"),
+    leitura.preco_antigo || 0,
+    Number(leitura.estado === "lida"),
+    leitura.faixa?.menor || 0,
+    Number(leitura.estado === "lida"),
+    leitura.faixa?.maior || 0,
     Number(Boolean(semLink)),
     Number(leu),
     agora,
@@ -424,11 +452,12 @@ export function liberarNaoConferidas(): number {
 /** Usa o preco que a loja mostrou e libera. */
 export function acertarPreco(ofertaId: string) {
   const db = getDbQuebra();
-  const l = db.prepare("SELECT o.preco_antigo, q.preco_loja FROM quebra q JOIN ofertas o ON o.id = q.oferta_id WHERE q.oferta_id = ?").get(ofertaId) as
-    | { preco_antigo: number | null; preco_loja: number }
+  const l = db.prepare("SELECT o.preco_antigo, q.preco_loja, q.preco_loja_antigo FROM quebra q JOIN ofertas o ON o.id = q.oferta_id WHERE q.oferta_id = ?").get(ofertaId) as
+    | { preco_antigo: number | null; preco_loja: number; preco_loja_antigo?: number }
     | undefined;
   if (!l || !(l.preco_loja > 0)) return false;
-  const antigo = (l.preco_antigo || 0) > l.preco_loja ? l.preco_antigo! : 0;
+  const candidatos = [l.preco_antigo || 0, l.preco_loja_antigo || 0].filter((v) => v > l.preco_loja);
+  const antigo = candidatos.length ? Math.max(...candidatos) : 0;
   db.prepare("UPDATE ofertas SET preco = ?, preco_antigo = ?, desconto_pct = ? WHERE id = ?").run(
     l.preco_loja,
     antigo || null,

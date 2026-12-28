@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Hammer, Search, SlidersHorizontal, Sparkle } from "lucide-react";
 import { Foto } from "@/components/funil/cartao";
-import { pedir } from "@/components/funil/comum";
+import { pedir, reais } from "@/components/funil/comum";
 import { useAssunto } from "@/components/galpao/balcao";
 import { Folha } from "@/components/galpao/folha";
 import { Aviso } from "@/components/ui/aviso";
@@ -242,6 +242,9 @@ export function TelaQuebra() {
               <li key={i.id}>
                 <button type="button" aria-current={atual?.id === i.id || undefined} aria-label={i.titulo} title={i.titulo} onClick={() => abrir(i.id)}>
                   <Foto src={i.imagem_url} />
+                  <span className="num qb-fila-preco">
+                    {i.preco_loja > 0 ? reais(i.preco_loja) : i.preco_anunciado > 0 ? reais(i.preco_anunciado) : i.preco > 0 ? reais(i.preco) : "sem preço"}
+                  </span>
                 </button>
               </li>
             ))}

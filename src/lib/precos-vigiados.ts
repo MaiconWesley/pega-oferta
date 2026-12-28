@@ -64,6 +64,13 @@ export async function checarMonitor(monitorId: string): Promise<ResultadoMonitor
             mercadolivre_tag: marca.mercadolivre_tag,
             aliexpress_id: marca.aliexpress_id,
             awin_id: marca.awin_id,
+            boticario_oboticario: marca.boticario_oboticario || "",
+            boticario_eudora: marca.boticario_eudora || "",
+            boticario_qdb: marca.boticario_qdb || "",
+            boticario_belezanaweb: marca.boticario_belezanaweb || "",
+            boticario_vult: marca.boticario_vult || "",
+            boticario_oui: marca.boticario_oui || "",
+            boticario_truss: marca.boticario_truss || "",
           }),
           monitor.url
         );

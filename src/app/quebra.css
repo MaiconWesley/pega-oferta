@@ -51,6 +51,11 @@
 .qb-traco { stroke: var(--tinta); stroke-width: 2; }
 .qb-menor { stroke: var(--linha-forte); stroke-width: 1; }
 .qb-mira { stroke: var(--tinta-2); stroke-width: 1; }
+.qb-todosprecos li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 15px; }
+.qb-todosprecos span { overflow: hidden; min-width: 0; flex: 1; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta-2); }
+.qb-todosprecos b { font-weight: 600; text-align: right; }
+.qb-lados small { display: block; font-size: 15px; color: var(--tinta-2); text-decoration: line-through; }
+.qb-fila-preco { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; text-align: center; white-space: nowrap; color: var(--tinta-2); }
 .qb-vieram li { display: flex; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 15px; }
 .qb-vieram span { overflow: hidden; min-width: 0; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
 .qb-vieram em { color: var(--tinta-2); font-style: normal; }

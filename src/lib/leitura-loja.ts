@@ -4,6 +4,8 @@ export interface LeituraLoja {
   estado: "lida" | "acabou" | "sem_acesso";
   preco: number;
   preco_antigo: number;
+  /** Faixa quando o produto tem variacoes (ex.: Shopee priceMin-priceMax): o preco acima e o que vale para comparar. */
+  faixa?: { menor: number; maior: number };
   /** Por que nao leu, para mostrar na tela. */
   motivo: string;
   /** O que a mesma pagina diz do produto. */

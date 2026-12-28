@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
 import type { LojaDetectada } from "./afiliado";
+import { segredoInterno } from "./segredo-interno";
 
 /**
  * Shopee Affiliate Open API (Brasil).
@@ -26,9 +27,49 @@ function gravarCfg(chave: string, valor: string) {
     .run(chave, valor);
 }
 
+/**
+ * A Secret nao fica em texto puro no banco: grava cifrada (AES-256-GCM) com chave derivada do
+ * segredo interno local (dados/segredo-interno, so os processos desta maquina leem). Quem so
+ * vazar o .db nao leva a Secret; quem levar a pasta dados inteira continua precisando dela —
+ * ou seja, protecao contra vazamento parcial/backup do banco, nao contra a maquina toda.
+ * Valor antigo em texto puro e cifrado na primeira leitura.
+ */
+const PREFIXO_COFRE = "enc1:";
+
+function cifrarSecret(texto: string): string {
+  const chave = crypto.createHash("sha256").update(segredoInterno()).digest();
+  const iv = crypto.randomBytes(12);
+  const cifra = crypto.createCipheriv("aes-256-gcm", chave, iv);
+  const corpo = Buffer.concat([cifra.update(texto, "utf8"), cifra.final()]);
+  const tag = cifra.getAuthTag();
+  return `${PREFIXO_COFRE}${iv.toString("base64url")}:${tag.toString("base64url")}:${corpo.toString("base64url")}`;
+}
+
+function lerSecretShopee(): string {
+  const bruto = lerCfg("shopee_api_secret");
+  if (!bruto) return "";
+  if (!bruto.startsWith(PREFIXO_COFRE)) {
+    try {
+      gravarCfg("shopee_api_secret", cifrarSecret(bruto));
+    } catch {
+      /* segue com o valor legado nesta vez */
+    }
+    return bruto;
+  }
+  try {
+    const [ivB, tagB, corpoB] = bruto.slice(PREFIXO_COFRE.length).split(":");
+    const chave = crypto.createHash("sha256").update(segredoInterno()).digest();
+    const decifra = crypto.createDecipheriv("aes-256-gcm", chave, Buffer.from(ivB, "base64url"));
+    decifra.setAuthTag(Buffer.from(tagB, "base64url"));
+    return Buffer.concat([decifra.update(Buffer.from(corpoB, "base64url")), decifra.final()]).toString("utf8");
+  } catch {
+    return ""; // nao abriu com este segredo interno: trata como nao configurado, em vez de vazar erro
+  }
+}
+
 export function credenciaisShopee(): { appId: string; secret: string } | null {
   const appId = lerCfg("shopee_api_app_id");
-  const secret = lerCfg("shopee_api_secret");
+  const secret = lerSecretShopee();
   return appId && secret ? { appId, secret } : null;
 }
 
@@ -39,8 +80,15 @@ export function statusShopeeApi(): { configurado: boolean; app_id: string } {
 
 export function salvarCredenciaisShopee(appId: string, secret?: string) {
   gravarCfg("shopee_api_app_id", appId.trim());
-  // Secret vazia mantem a atual (a tela nao recebe a Secret de volta)
-  if (secret !== undefined && secret.trim()) gravarCfg("shopee_api_secret", secret.trim());
+  // Secret vazia mantem a atual (a tela nao recebe a Secret de volta); nova ja grava cifrada
+  if (secret !== undefined && secret.trim()) {
+    const limpa = secret.trim();
+    try {
+      gravarCfg("shopee_api_secret", cifrarSecret(limpa));
+    } catch {
+      gravarCfg("shopee_api_secret", limpa);
+    }
+  }
   if (!appId.trim()) gravarCfg("shopee_api_secret", "");
   cache.clear();
 }
@@ -58,6 +106,8 @@ export async function consultaShopee<T>(
   try {
     const res = await fetch(ENDPOINT, {
       method: "POST",
+      // Endpoint e fixo; nao seguir redirect (3xx vira erro tratado, nao uma segunda chamada para outro host)
+      redirect: "manual",
       signal: AbortSignal.timeout(tempoMs),
       headers: {
         "Content-Type": "application/json",
@@ -66,7 +116,7 @@ export async function consultaShopee<T>(
       body: payload,
     });
     const d = (await res.json().catch(() => ({}))) as { data?: T; errors?: Array<{ message?: string }> };
-    if (d.errors?.length) return { ok: false, erro: d.errors[0].message || "Erro na Shopee." };
+    if (d.errors?.length) return { ok: false, erro: (d.errors[0].message || "Erro na Shopee.").slice(0, 200) };
     if (!res.ok || !d.data) return { ok: false, erro: `Shopee respondeu ${res.status}.` };
     return { ok: true, data: d.data };
   } catch (e) {
@@ -103,6 +153,7 @@ export async function gerarLinkCurtoShopee(
     const t = setTimeout(() => ctrl.abort(), 6000);
     const res = await fetch(ENDPOINT, {
       method: "POST",
+      redirect: "manual",
       signal: ctrl.signal,
       headers: {
         "Content-Type": "application/json",
@@ -121,7 +172,7 @@ export async function gerarLinkCurtoShopee(
       cache.set(chaveCache, link);
       return { ok: true, link };
     }
-    return { ok: false, erro: d.errors?.[0]?.message || `Shopee respondeu ${res.status}.` };
+    return { ok: false, erro: (d.errors?.[0]?.message || `Shopee respondeu ${res.status}.`).slice(0, 200) };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao falar com a Shopee." };
   }
