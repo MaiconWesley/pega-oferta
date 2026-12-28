@@ -6,6 +6,7 @@
 import { getDb, type Oferta } from "./db";
 import { gerarArteStory } from "./arte-story";
 import { textoParaRede } from "./texto-redes";
+import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
 
 const API = "https://api.buffer.com";
 const UPLOADS = "https://uploads.buffer.com/uploads";
@@ -74,14 +75,17 @@ export function contasBuffer(): ContaBuffer[] {
   }
   try {
     const lista = JSON.parse(bruto) as ContaBuffer[];
-    return Array.isArray(lista) ? lista.filter((c) => c && c.id && c.chave && c.org) : [];
+    // Chave cifrada em repouso (legado em texto puro continua lendo e e cifrado ao regravar)
+    return Array.isArray(lista)
+      ? lista.filter((c) => c && c.id && c.chave && c.org).map((c) => ({ ...c, chave: decifrarSegredo(c.chave) }))
+      : [];
   } catch {
     return [];
   }
 }
 
 function gravarContas(contas: ContaBuffer[]) {
-  gravarCfg(CONTAS, JSON.stringify(contas));
+  gravarCfg(CONTAS, JSON.stringify(contas.map((c) => ({ ...c, chave: cifrarSegredoSeguro(c.chave) }))));
   cacheCanais = null;
 }
 

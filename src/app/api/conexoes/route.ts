@@ -4,13 +4,14 @@ import { getDb, gerarId, type Conexao } from "@/lib/db";
 import { PREFIXO_CONEXAO } from "@/lib/canais";
 import { adicionarGrupo, removerGrupo } from "@/lib/grupos";
 import { ehMascara, mascararSegredo } from "@/lib/segredo-interno";
+import { cifrarSegredoSeguro, decifrarSegredo } from "@/lib/cofre";
 
 /** Telegram tem tela e API proprias (/api/telegram). */
 const TIPOS = new Set(["whatsapp_evolution", "whatsapp_zapi", "whatsapp_baileys", "webhook"]);
 
 /** O token salvo nunca volta inteiro para o navegador. */
 function semSegredo(c: Conexao | undefined) {
-  return c ? { ...c, token: mascararSegredo(c.token) } : c;
+  return c ? { ...c, token: mascararSegredo(decifrarSegredo(c.token)) } : c;
 }
 
 export async function GET() {
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
   if (existe) {
     // Token mascarado ou ausente = manter o que ja esta salvo
     const tokenAtual = (db.prepare("SELECT token FROM conexoes WHERE id = ?").get(id) as { token: string }).token;
-    const tokenNovo = body.token === undefined || ehMascara(body.token) ? tokenAtual : (body.token || "").trim();
+    const tokenNovo = body.token === undefined || ehMascara(body.token) ? tokenAtual : cifrarSegredoSeguro((body.token || "").trim());
     db.prepare(`
       UPDATE conexoes SET
         nome = ?, tipo = ?, marca_id = ?, destino = ?, endpoint = ?, token = ?, instancia = ?, ativa = ?
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
       body.marca_id || marcaPadrao?.id || "mrc_principal",
       (body.destino || "").trim(),
       (body.endpoint || "").trim(),
-      ehMascara(body.token) ? "" : (body.token || "").trim(),
+      ehMascara(body.token) ? "" : cifrarSegredoSeguro((body.token || "").trim()),
       (body.instancia || "").trim(),
       new Date().toISOString()
     );

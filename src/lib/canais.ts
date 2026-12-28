@@ -10,6 +10,8 @@ export const CANAIS: Array<{ id: Canal; nome: string; funil: string; destinos: s
 
 /** Rede ligada pelo Buffer: "buffer:<id do canal>". */
 export const PREFIXO_BUFFER = "buffer:";
+/** Rede ligada pelo Postiz (self-hosted): "postiz:<id da integracao>". Entra no canal "redes". */
+export const PREFIXO_POSTIZ = "postiz:";
 /** Canal ou grupo do Telegram: "telegram:<id do chat>". */
 export const PREFIXO_TELEGRAM = "telegram:";
 /** WhatsApp por fora do QR Code (Evolution, Z-API, webhook): "conexao:<id>". */
@@ -19,7 +21,7 @@ export const PREFIXO_CONEXAO = "conexao:";
 export const ehCanalDoZap = (jid: string) => jid.endsWith("@newsletter");
 
 export function canalDoDestino(jid: string): Canal {
-  if (jid.startsWith(PREFIXO_BUFFER)) return "redes";
+  if (jid.startsWith(PREFIXO_BUFFER) || jid.startsWith(PREFIXO_POSTIZ)) return "redes";
   return jid.startsWith(PREFIXO_TELEGRAM) ? "telegram" : "whatsapp";
 }
 
@@ -28,9 +30,9 @@ export const nomeDoCanal = (id: Canal) => CANAIS.find((c) => c.id === id)!.nome;
 
 /** Os envios de um canal na tabela `envios` (apelido e). */
 export const ENVIOS_DO_CANAL: Record<Canal, string> = {
-  whatsapp: "e.canal NOT IN ('telegram', 'buffer', 'sistema')",
+  whatsapp: "e.canal NOT IN ('telegram', 'buffer', 'postiz', 'sistema')",
   telegram: "e.canal = 'telegram'",
-  redes: "e.canal = 'buffer'",
+  redes: "e.canal IN ('buffer', 'postiz')",
 };
 
 export interface SituacaoNoDestino {

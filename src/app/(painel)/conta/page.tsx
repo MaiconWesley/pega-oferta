@@ -30,6 +30,11 @@ export default function ContaPage() {
   const [salvandoSenha, setSalvandoSenha] = useState(false);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
 
+  const [autoPega, setAutoPega] = useState(false);
+  const [autoPostiz, setAutoPostiz] = useState(false);
+  const [autoDisponivel, setAutoDisponivel] = useState<boolean | null>(null);
+  const [salvandoAuto, setSalvandoAuto] = useState(false);
+
   const [confirmarLimparOfertas, setConfirmarLimparOfertas] = useState(false);
   const [confirmarResetConta, setConfirmarResetConta] = useState(false);
   const [senhaReset, setSenhaReset] = useState("");
@@ -42,6 +47,17 @@ export default function ContaPage() {
         usuario?: Usuario | null;
       };
       setUsuario(data.usuario || null);
+      try {
+        const rAuto = await fetch("/api/sistema/inicializar");
+        if (rAuto.ok) {
+          const dAuto = (await rAuto.json()) as { disponivel?: boolean; pega?: boolean; postiz?: boolean };
+          setAutoDisponivel(Boolean(dAuto.disponivel));
+          setAutoPega(Boolean(dAuto.pega));
+          setAutoPostiz(Boolean(dAuto.postiz));
+        }
+      } catch {
+        /* sem resposta: secao fica como nao disponivel */
+      }
       if (data.usuario) {
         setNome(data.usuario.nome);
         setOperacao(data.usuario.operacao);
@@ -117,6 +133,26 @@ export default function ContaPage() {
       setFeedback({ tipo: "ok", texto: "Senha alterada com sucesso." });
     } finally {
       setSalvandoSenha(false);
+    }
+  }
+
+  async function salvarAuto() {
+    setSalvandoAuto(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/sistema/inicializar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pega: autoPega, postiz: autoPostiz }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { erro?: string };
+      setFeedback(
+        res.ok
+          ? { tipo: "ok", texto: "Inicialização salva: o que você marcou sobe sozinho ao ligar o Windows." }
+          : { tipo: "erro", texto: d.erro || "Não deu para salvar a inicialização." }
+      );
+    } finally {
+      setSalvandoAuto(false);
     }
   }
 
@@ -237,6 +273,45 @@ export default function ContaPage() {
           </form>
               </section>
             </div>
+            <section>
+              <h2>Sistema</h2>
+              <div className="linhas">
+                <ul>
+                  <li>
+                    <span>
+                      <b>Cópia de segurança</b>
+                      <small>Baixa um ZIP com banco (tags, ofertas, histórico) e segredo interno. Guarde como senha. As sessões do WhatsApp e do Mercado Livre ficam fora dela.</small>
+                    </span>
+                    <span className="linhas-fim">
+                      <a href="/api/backup" download className="fn-bot">
+                        Baixar cópia
+                      </a>
+                    </span>
+                  </li>
+                </ul>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  salvarAuto();
+                }}
+              >
+                <label className="is-aceite">
+                  <input type="checkbox" checked={autoPega} disabled={autoDisponivel !== true} onChange={(e) => setAutoPega(e.target.checked)} />
+                  <span>Subir o Pega Oferta sozinho ao iniciar o Windows</span>
+                </label>
+                <label className="is-aceite">
+                  <input type="checkbox" checked={autoPostiz} disabled={autoDisponivel !== true} onChange={(e) => setAutoPostiz(e.target.checked)} />
+                  <span>Subir o Postiz (Redes) junto — pede o Docker Desktop aberto</span>
+                </label>
+                {autoDisponivel === false && <p className="dica">Iniciar com o Windows só está disponível no Windows.</p>}
+                <div className="botoes">
+                  <button type="submit" disabled={salvandoAuto || autoDisponivel !== true} className="fn-bot">
+                    {salvandoAuto ? "Salvando" : "Salvar inicialização"}
+                  </button>
+                </div>
+              </form>
+            </section>
             <section className="ct-fim">
               <h2>Começar de novo</h2>
           <div className="linhas">

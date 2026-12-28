@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
 
 export interface Marca {
   id: string;
@@ -340,7 +341,8 @@ export function getConfigOperacao(): ConfigOperacao {
     subtitulo_vitrine: map.get("subtitulo_vitrine") ?? DEFAULT_CONFIG.subtitulo_vitrine,
     arroba_marca: map.get("arroba_marca") ?? DEFAULT_CONFIG.arroba_marca,
     logo_data_url: map.get("logo_data_url") ?? DEFAULT_CONFIG.logo_data_url,
-    awin_api_token: map.get("awin_api_token") ?? DEFAULT_CONFIG.awin_api_token,
+    // Token da Awin cifrado em repouso no banco (legado em texto puro continua lendo)
+    awin_api_token: decifrarSegredo(map.get("awin_api_token") || "") || DEFAULT_CONFIG.awin_api_token,
   };
 }
 
@@ -388,7 +390,8 @@ export function salvarConfigOperacao(parcial: Partial<ConfigOperacao>): ConfigOp
     "INSERT INTO configuracoes (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor"
   );
   for (const [k, v] of Object.entries(proximo)) {
-    stmt.run(k, String(v));
+    // Segredo da Awin grava cifrado; o resto e configuracao comum
+    stmt.run(k, k === "awin_api_token" && v ? cifrarSegredoSeguro(String(v)) : String(v));
   }
   return proximo;
 }

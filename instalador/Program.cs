@@ -362,7 +362,7 @@ namespace InstaladorPegaOferta
     {
         private ListView lista;
         private TextBox logBox;
-        private Button btnVerificar, btnInstalar, btnAbrirPainel, btnAbrirPostiz;
+        private Button btnVerificar, btnInstalar, btnAbrirPainel, btnAbrirPostiz, btnDesinstalar;
         private CheckBox chkWinget, chkPullPostiz, chkGitPull;
         private TextBox txtRepo;
         private StatusStrip statusBar;
@@ -427,10 +427,13 @@ namespace InstaladorPegaOferta
             btnInstalar.ForeColor = Color.White;
             btnAbrirPainel = Botao("Abrir Pega Oferta", 430, 0);
             btnAbrirPostiz = Botao("Abrir Postiz", 580, 0);
+            btnDesinstalar = Botao("Desinstalar...", 740, 0);
+            btnDesinstalar.Width = 140;
             acoes.Controls.Add(btnVerificar);
             acoes.Controls.Add(btnInstalar);
             acoes.Controls.Add(btnAbrirPainel);
             acoes.Controls.Add(btnAbrirPostiz);
+            acoes.Controls.Add(btnDesinstalar);
 
             chkWinget = new CheckBox();
             chkWinget.Text = "Atualizar Node/Git/Docker via winget quando precisar";
@@ -484,6 +487,7 @@ namespace InstaladorPegaOferta
             btnInstalar.Click += delegate { InstalarAsync(); };
             btnAbrirPainel.Click += delegate { AbrirPainel(); };
             btnAbrirPostiz.Click += delegate { AbrirUrl("http://localhost:4007"); };
+            btnDesinstalar.Click += delegate { DesinstalarAsync(); };
 
             Shown += delegate { VerificarAsync(); };
         }
@@ -511,6 +515,7 @@ namespace InstaladorPegaOferta
             ocupado = v;
             btnVerificar.Enabled = !v;
             btnInstalar.Enabled = !v;
+            if (btnDesinstalar != null) btnDesinstalar.Enabled = !v;
             if (txtRepo != null) txtRepo.Enabled = !v;
             Cursor = v ? Cursors.WaitCursor : Cursors.Default;
             statusLabel.Text = v ? "Trabalhando... acompanhe o log." : "Pronto.";
@@ -703,6 +708,161 @@ namespace InstaladorPegaOferta
 
             Log("=== 8) Chrome/Edge ===");
             Log(Sistema.ExisteNavegador() ? "Navegador encontrado (leitura do ML ok)." : "[!] Chrome/Edge nao encontrado: instale o Google Chrome para a leitura do Mercado Livre.");
+        }
+
+        private bool PerguntarDesinstalacao(out bool apagarDados, out bool removerRuntimes)
+        {
+            apagarDados = false;
+            removerRuntimes = false;
+            using (Form f = new Form())
+            {
+                f.Text = "Desinstalar Pega Oferta + Postiz";
+                f.Width = 520; f.Height = 240;
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog;
+                f.MaximizeBox = false; f.MinimizeBox = false;
+
+                Label lbl = new Label();
+                lbl.Text = "Isto encerra o Pega Oferta e o Postiz e remove: dependencias (node_modules), build (.next) e os containers do Postiz.\n\nPor padrao seus dados sao mantidos. Marque abaixo apenas se quer apagar tudo.";
+                lbl.AutoSize = false;
+                lbl.Width = 480; lbl.Height = 64;
+                lbl.Location = new Point(14, 10);
+                f.Controls.Add(lbl);
+
+                CheckBox c1 = new CheckBox();
+                c1.Text = "Apagar os dados (banco/tags do Pega em dados/ e dados do Postiz)";
+                c1.AutoSize = true;
+                c1.Location = new Point(14, 84);
+                f.Controls.Add(c1);
+
+                CheckBox c2 = new CheckBox();
+                c2.Text = "Remover tambem Node, Git e Docker instalados via winget";
+                c2.AutoSize = true;
+                c2.Location = new Point(14, 110);
+                f.Controls.Add(c2);
+
+                Button ok = new Button();
+                ok.Text = "Desinstalar";
+                ok.Width = 110; ok.Height = 30;
+                ok.Location = new Point(270, 150);
+                ok.BackColor = Color.FromArgb(180, 40, 40);
+                ok.ForeColor = Color.White;
+                ok.Click += delegate { f.DialogResult = DialogResult.OK; f.Close(); };
+                f.Controls.Add(ok);
+
+                Button canc = new Button();
+                canc.Text = "Cancelar";
+                canc.Width = 110; canc.Height = 30;
+                canc.Location = new Point(390, 150);
+                canc.Click += delegate { f.DialogResult = DialogResult.Cancel; f.Close(); };
+                f.Controls.Add(canc);
+
+                if (f.ShowDialog(this) != DialogResult.OK) return false;
+                apagarDados = c1.Checked;
+                removerRuntimes = c2.Checked;
+                return true;
+            }
+        }
+
+        private void MatarPorta(int porta)
+        {
+            string saida; int cod;
+            if (!Sistema.Rodar("cmd.exe", "/c netstat -ano | findstr LISTENING", Sistema.Raiz(), null, out saida, out cod, 30)) return;
+            foreach (string linha in (saida ?? "").Split('\n'))
+            {
+                string[] tok = linha.Trim().Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (tok.Length < 5) continue;
+                string alvo = ":" + porta;
+                if (!tok[1].EndsWith(alvo)) continue;
+                string pid = tok[tok.Length - 1];
+                Log("Encerrando processo na porta " + porta + " (PID " + pid + ")...");
+                string s2; int c2;
+                Sistema.Rodar("taskkill", "/PID " + pid + " /T /F", Sistema.Raiz(), Log, out s2, out c2, 30);
+            }
+        }
+
+        private void DesinstalarTudo(bool apagarDados, bool removerRuntimes)
+        {
+            string raiz = Sistema.Raiz();
+            string saida; int cod;
+
+            Log("=== Desinstalar: encerrando o que esta no ar ===");
+            MatarPorta(3000);
+            MatarPorta(4320);
+            foreach (string tarefa in new string[] { "PegaOfertaInicio", "PegaOfertaPostiz" })
+            {
+                Sistema.Rodar("schtasks", "/Delete /TN " + tarefa + " /F", raiz, null, out saida, out cod, 30);
+                Log("Tarefa de inicializacao " + tarefa + ": removida (se existia).");
+            }
+
+            Log("=== Desinstalar: Postiz (Docker) ===");
+            string postizDir = Path.Combine(raiz, @"servicos\postiz");
+            bool dockerCli = Sistema.Rodar("docker", "--version", raiz, null, out saida, out cod, 15) && cod == 0;
+            if (dockerCli && File.Exists(Path.Combine(postizDir, "docker-compose.yml")))
+            {
+                Sistema.Rodar("docker", "compose down", postizDir, Log, out saida, out cod, 600);
+                Log(cod == 0 ? "Containers do Postiz encerrados." : "[!] docker compose down falhou (codigo " + cod + ").");
+            }
+            else Log("Docker ou servicos/postiz ausente: nada a encerrar.");
+
+            Log("=== Desinstalar: arquivos do projeto e dependencias ===");
+            foreach (string rel in new string[] { "node_modules", @".next", @"servicos\whatsapp\node_modules" })
+            {
+                string alvo = Path.Combine(raiz, rel);
+                try
+                {
+                    if (Directory.Exists(alvo)) { Directory.Delete(alvo, true); Log("Removido: " + rel); }
+                    else Log("Nao existia: " + rel);
+                }
+                catch (Exception ex) { Log("[!] Nao consegui remover " + rel + ": " + ex.Message); }
+            }
+
+            Log("=== Desinstalar: dados ===");
+            if (apagarDados)
+            {
+                foreach (string rel in new string[] { "dados", @"servicos\postiz\dados" })
+                {
+                    string alvo = Path.Combine(raiz, rel);
+                    try
+                    {
+                        if (Directory.Exists(alvo)) { Directory.Delete(alvo, true); Log("Dados apagados: " + rel); }
+                    }
+                    catch (Exception ex) { Log("[!] Nao consegui apagar " + rel + ": " + ex.Message); }
+                }
+            }
+            else Log("Dados mantidos (banco, tags, sessoes e dados do Postiz continuam nas pastas deles).");
+
+            if (removerRuntimes)
+            {
+                Log("=== Desinstalar: Node, Git e Docker (winget) ===");
+                foreach (string id in new string[] { "OpenJS.NodeJS.LTS", "Git.Git", "Docker.DockerDesktop" })
+                {
+                    if (!Sistema.Winget()) { Log("[!] winget nao encontrado; remova " + id + " manualmente."); continue; }
+                    Sistema.Rodar("winget", "uninstall -e --id " + id + " --silent --accept-source-agreements", raiz, Log, out saida, out cod, 1200);
+                    Log(id + ": codigo " + cod + ".");
+                }
+            }
+            else Log("Node/Git/Docker mantidos (marque a opcao de remocao total na proxima se quiser tirar).");
+
+            Log("Desinstalacao concluida. O codigo-fonte continua nesta pasta; para voltar, use Instalar/Reparar.");
+        }
+
+        private void DesinstalarAsync()
+        {
+            if (ocupado) return;
+            bool apagarDados, removerRuntimes;
+            if (!PerguntarDesinstalacao(out apagarDados, out removerRuntimes)) return;
+            DefinirOcupado(true);
+            System.Threading.Thread t = new System.Threading.Thread(delegate()
+            {
+                try { DesinstalarTudo(apagarDados, removerRuntimes); }
+                catch (Exception ex) { Log("[erro] " + ex.Message); }
+                try { Preencher(Verificacao.RodarTudo(Log)); } catch { }
+                DefinirOcupado(false);
+                Log("Desinstalacao concluida.");
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         private void AbrirUrl(string url)

@@ -1,4 +1,4 @@
-import { canalDoDestino, ENVIOS_DO_CANAL, PREFIXO_BUFFER, PREFIXO_CONEXAO, PREFIXO_TELEGRAM } from "./canais";
+import { canalDoDestino, ENVIOS_DO_CANAL, PREFIXO_BUFFER, PREFIXO_CONEXAO, PREFIXO_POSTIZ, PREFIXO_TELEGRAM } from "./canais";
 import {
   getConfigOperacao,
   getDb,
@@ -14,6 +14,8 @@ import { linkComTagDoUsuario, linkDeLojaOficial } from "./afiliado";
 import { credenciaisShopee } from "./shopee-api";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 import { publicarOfertaNoBuffer } from "./buffer";
+import { publicarOfertaNoPostiz } from "./postiz";
+import { decifrarSegredo } from "./cofre";
 import { lerRegrasRedes } from "./regras-redes";
 import { lerRegrasTelegram, postarNoTelegram } from "./telegram";
 
@@ -129,6 +131,8 @@ async function enviarParaConexao(
   mensagem: string,
   imagemUrl: string
 ): Promise<{ ok: boolean; detalhe: string; msg_id?: string; instancia?: string }> {
+  // Token gravado cifrado no banco: destrava so aqui, na hora de usar
+  conexao = { ...conexao, token: decifrarSegredo(conexao.token) };
   try {
     if (conexao.tipo === "whatsapp_evolution") {
       if (!conexao.endpoint || !conexao.instancia || !conexao.token || !conexao.destino) {
@@ -318,7 +322,8 @@ export async function dispararOfertaEmGrupos(
     if (modoTeste) r = { ok: true, detalhe: MSG_MODO_TESTE };
     else {
       enviosGrupoRecentes.set(chave, Date.now());
-      if (canal === "redes") r = await publicarOfertaNoBuffer(destino.slice(PREFIXO_BUFFER.length), info?.instancia || "", daqui, texto);
+      if (destino.startsWith(PREFIXO_POSTIZ)) r = await publicarOfertaNoPostiz(destino.slice(PREFIXO_POSTIZ.length), info?.instancia || "", daqui, texto);
+      else if (canal === "redes") r = await publicarOfertaNoBuffer(destino.slice(PREFIXO_BUFFER.length), info?.instancia || "", daqui, texto);
       else if (canal === "telegram") r = await postarNoTelegram(info?.instancia || "", destino.slice(PREFIXO_TELEGRAM.length), texto, oferta.imagem_url);
       else if (destino.startsWith(PREFIXO_CONEXAO)) r = conexao ? await enviarParaConexao(conexao, texto, oferta.imagem_url) : { ok: false, detalhe: "Essa conexão não existe mais.", nada: true };
       else r = await mandarNoWhatsapp(destino, texto, oferta.imagem_url, opcoes.instancia || "");
@@ -335,7 +340,7 @@ export async function dispararOfertaEmGrupos(
       gerarId("env"),
       oferta.id,
       conexao?.id || null,
-      canal === "redes" ? "buffer" : canal === "telegram" ? "telegram" : conexao?.tipo || "whatsapp_baileys",
+      destino.startsWith(PREFIXO_POSTIZ) ? "postiz" : canal === "redes" ? "buffer" : canal === "telegram" ? "telegram" : conexao?.tipo || "whatsapp_baileys",
       destino,
       modoTeste ? "simulado" : r.ok ? "enviado" : "erro",
       r.detalhe,

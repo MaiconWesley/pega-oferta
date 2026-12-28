@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { gerarId, getDb } from "./db";
 import { COOKIE_NOME, usuarioPorCookie } from "./auth";
 import { ehChamadaInterna, iguaisSemVazarTempo } from "./segredo-interno";
+import { cifrarSegredoSeguro, decifrarSegredo, ehCifrado } from "./cofre";
 
 export interface ApiTokenRow {
   id: string;
@@ -55,7 +56,7 @@ export function criarTokenApi(nome: string, escopos: Nivel): ApiTokenRow {
   db.prepare(
     `INSERT INTO api_tokens (id, nome, token, prefixo, escopos, ultimo_uso, criado_em, ativo)
      VALUES (?, ?, ?, ?, ?, NULL, ?, 1)`
-  ).run(id, nome.trim() || "Token API", token, prefixo, escopos, criadoEm);
+  ).run(id, nome.trim() || "Token API", cifrarSegredoSeguro(token), prefixo, escopos, criadoEm);
 
   return {
     id,
@@ -115,10 +116,20 @@ export function validarTokenApi(candidato: string): { nome: string; nivel: Nivel
   if (envKey && iguaisSemVazarTempo(candidato, envKey)) return { nome: "API", nivel: "enviar" };
 
   const db = getDbTokens();
-  const row = db
-    .prepare("SELECT id, nome, escopos FROM api_tokens WHERE token = ? AND ativo = 1 LIMIT 1")
-    .get(candidato) as { id: string; nome: string; escopos: string } | undefined;
+  // Tokens gravados cifrados: confere em memoria contra cada chave ativa (sao poucas).
+  // Chave antiga em texto puro continua valendo e e cifrada na primeira conferencia.
+  const linhas = db
+    .prepare("SELECT id, nome, token, escopos FROM api_tokens WHERE ativo = 1")
+    .all() as Array<{ id: string; nome: string; token: string; escopos: string }>;
+  const row = linhas.find((l) => iguaisSemVazarTempo(candidato, decifrarSegredo(l.token)));
   if (!row) return null;
+  if (!ehCifrado(row.token)) {
+    try {
+      db.prepare("UPDATE api_tokens SET token = ? WHERE id = ?").run(cifrarSegredoSeguro(row.token), row.id);
+    } catch {
+      /* segue valendo em texto puro ate a proxima */
+    }
+  }
   db.prepare("UPDATE api_tokens SET ultimo_uso = ? WHERE id = ?").run(new Date().toISOString(), row.id);
   return { nome: row.nome, nivel: nivelDe(row.escopos) };
 }

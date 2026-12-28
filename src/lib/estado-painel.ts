@@ -12,6 +12,7 @@ import { ESPERA_VOCE } from "./quebra-banco";
 import { listarGrupos } from "./grupos";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 import { listarBots } from "./telegram";
+import { statusPostiz } from "./postiz";
 
 export async function lerWhatsapp(): Promise<{ conectado: boolean; numero: string }> {
   try {
@@ -32,7 +33,7 @@ export function canaisLigados(conectado: boolean): Record<Canal, boolean> {
   return {
     whatsapp: conectado || listarGrupos().some((g) => canalDoDestino(g.jid) === "whatsapp"),
     telegram: listarBots().length > 0,
-    redes: contasBuffer().length > 0,
+    redes: contasBuffer().length > 0 || statusPostiz().configurado,
   };
 }
 

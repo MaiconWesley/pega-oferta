@@ -36,7 +36,7 @@ export function subIdDoDestino(jid: string, nome: string): string {
   let resto = nome || jid;
   // Canal das redes: "Instagram (story) · perfil" vira "ig" + perfil
   const rede = /^([A-Za-z]+)[^·]*·\s*(.+)$/.exec(resto);
-  if (jid.startsWith("buffer:")) {
+  if (jid.startsWith("buffer:") || jid.startsWith("postiz:")) {
     prefixo = (rede && CODIGO_REDE[rede[1].toLowerCase()]) || "rd";
     if (rede) resto = rede[2];
   }

@@ -2,7 +2,7 @@ import { chegouNaLoja, detectarLoja, linkComTagDoUsuario, linkDeLojaOficial, NOM
 import { getDb, type Marca, type Oferta } from "./db";
 import { getDbV3, registrarPrecoHistorico } from "./db-v3";
 import { acabou, lerPaginaAmazon, lida, semAcesso, type LeituraLoja } from "./leitura-loja";
-import { lerEstadoMercadoLivre, lerProdutoMercadoLivre } from "./mercado-livre";
+import { lerProdutoMercadoLivre } from "./mercado-livre";
 import { chaveDoProduto, ESPERA_VOCE, prepararQuebra } from "./quebra-banco";
 import { fetchSeguro } from "./rede-segura";
 import { extrairMetadadosUrl } from "./scraper-og";
@@ -121,12 +121,9 @@ let ultimaNoMercadoLivre = 0;
 /** O que falta para conseguir ler essa loja. "" = da para ler. */
 export function porQueNaoLe(loja: string): string {
   if (loja === "amazon") return "";
-  if (loja === "mercadolivre") {
-    const e = lerEstadoMercadoLivre().estado;
-    if (e === "sem_login") return "Entre no Mercado Livre para conferir";
-    if (e === "verificacao") return "O Mercado Livre pediu login de novo";
-    return e === "pausado" ? "O Mercado Livre pediu para esperar" : "";
-  }
+  // ML: a leitura tenta primeiro a API oficial (sem login); o Chrome logado e so reserva.
+  // Por isso falta de login nao bloqueia mais a conferencia.
+  if (loja === "mercadolivre") return "";
   if (loja === "shopee") return credenciaisShopee() ? "" : "Ligue a API da Shopee para conferir";
   // Grupo Boticário nao tem API de afiliado aqui: vale o preco estruturado da pagina do produto
   if (loja === "boticario") return "";

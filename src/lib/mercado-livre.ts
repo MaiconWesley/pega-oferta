@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, type BrowserContext, type Page, type Route } from "playwright-core";
 import { localizarNavegador } from "./navegador-local";
+import { fetchSeguro } from "./rede-segura";
 
 const LOGIN = "https://www.mercadolivre.com.br/afiliados/linkbuilder";
 const perfil = path.resolve(process.env.PEGA_DADOS_DIR?.trim() || path.join(process.cwd(), "dados"), "mercado-livre");
@@ -186,10 +187,54 @@ export async function extrairFotoProdutoMercadoLivre(url: string): Promise<strin
   return (await lerProdutoMercadoLivre(url))?.foto || "";
 }
 
-/** Foto, preco e estoque da pagina do produto no Chrome logado. null se nao tiver login ou nao der. */
+/**
+ * Via API oficial do ML (GET /items/<MLB>): foto, preco e status sem precisar do Chrome logado —
+ * reduz a chance de verificacao/bloqueio da conta. Se a API nao responder ou nao trouxer preco,
+ * quem chama cai para a leitura no navegador. Cache e ritmo continuam valendo no chamador.
+ */
+async function lerProdutoMercadoLivreApi(produto: URL): Promise<PaginaMercadoLivre | null> {
+  const m = produto.pathname.match(/MLB-?(\d{7,14})/i);
+  if (!m) return null;
+  try {
+    const res = await fetchSeguro(`https://api.mercadolivre.com/items/MLB${m[1]}`, {
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+        Accept: "application/json",
+      },
+    });
+    if (!res.ok) return null;
+    const d = (await res.json().catch(() => null)) as {
+      price?: number;
+      original_price?: number | null;
+      status?: string;
+      pictures?: Array<{ secure_url?: string; url?: string }>;
+    } | null;
+    if (!d) return null;
+    const foto = d.pictures?.find((p) => /^https:\/\/[a-z0-9.-]*mlstatic\.com\//i.test(p.secure_url || ""))?.secure_url || "";
+    const preco = Number(d.price) || 0;
+    const acabou = ["paused", "closed", "finished", "under_review", "payment_required"].includes(String(d.status || "").toLowerCase());
+    if (!(preco > 0)) return acabou ? { foto, preco: 0, preco_antigo: 0, acabou: true } : null;
+    const antigo = Number(d.original_price) || 0;
+    return { foto, preco, preco_antigo: antigo > preco ? antigo : 0, acabou: false };
+  } catch {
+    return null;
+  }
+}
+
+/** Foto, preco e estoque do produto: API oficial primeiro, Chrome logado como reserva. */
 export async function lerProdutoMercadoLivre(url: string): Promise<PaginaMercadoLivre | null> {
   const produto = urlProdutoMercadoLivre(url);
-  if (!produto || !temLogin()) return null;
+  if (!produto) return null;
+  const antesApi = lidas.get(produto.href);
+  if (antesApi && Date.now() - antesApi.em < 10 * 60_000) return antesApi.pagina;
+  const daApi = await lerProdutoMercadoLivreApi(produto);
+  if (daApi) {
+    if (lidas.size > 300) lidas.clear();
+    lidas.set(produto.href, { em: Date.now(), pagina: daApi });
+    return daApi;
+  }
+  if (!temLogin()) return null;
   return naFila(async () => {
     const antes = lidas.get(produto.href);
     if (antes && Date.now() - antes.em < 10 * 60_000) return antes.pagina;

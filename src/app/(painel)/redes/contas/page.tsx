@@ -11,6 +11,7 @@ import { AbaPosts } from "@/components/redes/aba-posts";
 import { AbaRegras } from "@/components/redes/aba-regras";
 import { AbaTextos } from "@/components/redes/aba-textos";
 import { SeloRede, type Destino, type Estado, type Modelo } from "@/components/redes/comum";
+import { PostizSecao } from "@/components/redes/postiz";
 import { Aviso } from "@/components/ui/aviso";
 
 export default function OutrasRedesPage() {
@@ -135,6 +136,7 @@ export default function OutrasRedesPage() {
               </li>
             </ol>
             <FormChave acao={acao} ocupado={ocupado} botao="Conectar Buffer" />
+            <PostizSecao />
             <div className="botoes">
               <button type="button" className="fn-bot" onClick={() => abrir("regras")}>
                 <SlidersHorizontal className="h-4 w-4" /> Regras
@@ -206,7 +208,10 @@ export default function OutrasRedesPage() {
           ) : aberto === "regras" ? (
             <AbaRegras avisar={(texto, ok = true) => setAviso({ ok, texto })} />
           ) : aberto === "contas" ? (
-            <AbaContas estado={estado} acao={acao} ocupado={ocupado} />
+            <>
+              <AbaContas estado={estado} acao={acao} ocupado={ocupado} />
+              <PostizSecao />
+            </>
           ) : estado.modo_teste ? (
           <div className="balcao-vazio">
             <p>{confirmarReal ? "Vale para o painel inteiro: WhatsApp e redes passam a publicar de verdade." : "Tudo é só simulado: nada sai no WhatsApp nem nas redes."}</p>

@@ -1,5 +1,6 @@
 import { gerarId, getDb } from "./db";
 import { cabeNaLegenda, chatDigitado, erroDoTelegram, paraTelegram, tokenDeBot } from "./telegram-texto";
+import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
 
 // O bot do Telegram: liga com o token do @BotFather, acha os canais onde ele e administrador e posta neles.
 
@@ -26,7 +27,7 @@ export class ErroTelegram extends Error {}
 export const listarBots = (): BotTelegram[] =>
   (prepararTelegram().prepare("SELECT id, nome, usuario FROM telegram_bots ORDER BY criado_em").all() as unknown as BotTelegram[]).map((b) => ({ ...b }));
 
-const tokenDoBot = (id: string) => (prepararTelegram().prepare("SELECT token FROM telegram_bots WHERE id = ?").get(id) as { token: string } | undefined)?.token || "";
+const tokenDoBot = (id: string) => decifrarSegredo((prepararTelegram().prepare("SELECT token FROM telegram_bots WHERE id = ?").get(id) as { token: string } | undefined)?.token || "");
 
 async function chamar<T>(token: string, metodo: string, corpo: Record<string, unknown> = {}): Promise<T> {
   let r: Response;
@@ -54,7 +55,7 @@ export async function ligarBot(token: string): Promise<BotTelegram> {
   const bot = { id: String(eu.id), nome: eu.first_name || eu.username || "Bot", usuario: eu.username || "" };
   prepararTelegram()
     .prepare("INSERT INTO telegram_bots (id, token, nome, usuario, criado_em) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET token = excluded.token, nome = excluded.nome, usuario = excluded.usuario")
-    .run(bot.id, limpo, bot.nome, bot.usuario, new Date().toISOString());
+    .run(bot.id, cifrarSegredoSeguro(limpo), bot.nome, bot.usuario, new Date().toISOString());
   return bot;
 }
 
@@ -65,7 +66,7 @@ export function guardarBotAntigo(token: string, nome: string): string {
   const id = token.split(":")[0] || gerarId("bot");
   prepararTelegram()
     .prepare("INSERT OR IGNORE INTO telegram_bots (id, token, nome, usuario, criado_em) VALUES (?, ?, ?, '', ?)")
-    .run(id, token, nome, new Date().toISOString());
+    .run(id, cifrarSegredoSeguro(token), nome, new Date().toISOString());
   return id;
 }
 
