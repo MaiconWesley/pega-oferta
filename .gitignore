@@ -31,3 +31,8 @@ AGENTS.md
 .claude/
 .cursor/
 .blindar.json
+
+# Postiz local: segredos e dados das redes ficam so na maquina
+servicos/postiz/.env
+servicos/postiz/dados/
+
