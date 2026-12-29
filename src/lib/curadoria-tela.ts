@@ -3,7 +3,7 @@ import { abrirNotas, comissoesReais, getDbCuradoria, lerCuradoria, totalDeEscolh
 import { inicioDoDiaISO } from "./disparador";
 import { PASSOU_NA_QUEBRA } from "./grupos";
 
-const LOJAS: LojaDetectada[] = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario", "natura"];
+const LOJAS: LojaDetectada[] = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario", "natura", "magalu", "jequiti", "shein", "tiktok", "kwai"];
 
 /** O assunto Curadoria em Sua IA. */
 export function curadoriaParaTela() {

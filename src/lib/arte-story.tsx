@@ -106,6 +106,12 @@ const LOJAS: Record<string, string> = {
   shopee: "Shopee",
   aliexpress: "AliExpress",
   magalu: "Magalu",
+  boticario: "Grupo Boticário",
+  natura: "Natura / Avon",
+  jequiti: "Jequiti",
+  shein: "Shein",
+  tiktok: "TikTok Shop",
+  kwai: "Kwai Shop",
 };
 
 let fontes: { r: Buffer; b: Buffer } | null = null;

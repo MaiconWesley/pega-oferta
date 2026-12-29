@@ -170,17 +170,21 @@
 .tela .cx-celulares h2 { margin: 18px 0 12px; font-family: var(--font-display); font-size: 21px; font-weight: 600; letter-spacing: -0.03em; text-align: center; }
 .cx-canais { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
-/* Afiliado: a etiqueta de cada loja, com a sua tag escrita */
-.af-etiquetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 16px; margin-bottom: 56px; }
-.af-etiquetas button { position: relative; display: grid; width: 100%; height: 100%; justify-items: center; align-content: start; padding: 54px 14px 22px; border-radius: 90px 90px 18px 18px; background: #ffd23f; color: #1b1816; text-align: center; transform-origin: 50% 26px; }
-.af-etiquetas button::before { position: absolute; top: 18px; width: 18px; height: 18px; border-radius: 50%; background: var(--fundo); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); content: ""; }
-.af-etiquetas img { width: 84px; height: 84px; margin-bottom: 14px; padding: 11px; border-radius: 18px; background: #fff; object-fit: contain; }
-.af-etiquetas b { font-family: var(--font-display); font-size: 21px; font-weight: 600; letter-spacing: -0.03em; }
-.af-etiquetas button > span { max-width: 100%; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+/* Afiliado: cards das marcas conectadas, responsivos */
+.af-etiquetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; margin-bottom: 56px; list-style: none; padding: 0; }
+.af-etiquetas li { min-width: 0; }
+.af-etiquetas button { position: relative; display: grid; width: 100%; height: 100%; min-height: 196px; justify-items: center; align-content: start; gap: 6px; padding: 22px 14px 18px; border: 0; border-radius: 22px; background: #ffd23f; color: #1b1816; text-align: center; cursor: pointer; box-shadow: var(--sombra); }
+.af-etiquetas img { width: 92px; height: 64px; margin-bottom: 8px; padding: 8px; border-radius: 16px; background: #fff; object-fit: contain; }
+.af-etiquetas b { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
+.af-etiquetas button > span { max-width: 100%; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.af-etiquetas button > small { font-size: 13px; opacity: 0.75; }
+.af-etiquetas .af-status { padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.65); }
 .af-etiquetas .is-vazia { background: var(--superficie); color: var(--tinta); box-shadow: inset 0 0 0 2px var(--linha-forte); }
-.af-etiquetas .is-vazia > span { color: var(--erro); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .af-etiquetas button { transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1); } .af-etiquetas button:hover { transform: rotate(-3deg); } }
-@media (max-width: 640px) { .af-etiquetas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
+.af-etiquetas .is-vazia > span { color: var(--erro); background: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .af-etiquetas button { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1); } .af-etiquetas button:hover { transform: translateY(-4px); } }
+@media (max-width: 900px) { .af-etiquetas { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); } }
+@media (max-width: 640px) { .af-etiquetas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .af-etiquetas button { min-height: 178px; padding: 18px 10px 14px; } .af-etiquetas img { width: 78px; height: 56px; } .af-etiquetas b { font-size: 18px; } }
+@media (max-width: 360px) { .af-etiquetas { grid-template-columns: minmax(0, 1fr); } }
 .af-testar { max-width: 640px; margin: 0 auto 56px; container-type: inline-size; }
 .af-mensagem { padding: 34px 30px; container-type: inline-size; }
 @media (max-width: 640px) { .af-mensagem { padding: 26px 16px; } }

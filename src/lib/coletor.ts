@@ -83,8 +83,12 @@ function mapearLojaPorDominio(dominio?: string | null, nome?: string | null): Lo
   if (s.includes("aliexpress")) return "aliexpress";
   if (/(boticario|eudora|quemdisse|qdb\.com|belezanaweb|vult|ouiparis|truss)/.test(s)) return "boticario";
   if (/(natura|avon)/.test(s)) return "natura";
-  if (s.includes("magalu") || s.includes("magazineluiza") || s.includes("kabum") || s.includes("nike") || s.includes("netshoes"))
-    return "awin";
+  if (s.includes("magalu") || s.includes("magazineluiza") || s.includes("magazinevoce")) return "magalu";
+  if (s.includes("jequiti")) return "jequiti";
+  if (s.includes("shein")) return "shein";
+  if (s.includes("tiktok")) return "tiktok";
+  if (s.includes("kwai")) return "kwai";
+  if (s.includes("kabum") || s.includes("nike") || s.includes("netshoes")) return "awin";
   return "outra";
 }
 

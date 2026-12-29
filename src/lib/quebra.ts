@@ -134,6 +134,7 @@ export function porQueNaoLe(loja: string): string {
   // Grupo Boticário nao tem API de afiliado aqui: vale o preco estruturado da pagina do produto
   if (loja === "boticario") return "";
   if (loja === "natura") return "";
+  if (loja === "magalu" || loja === "jequiti" || loja === "shein") return "";
   return `${NOMES_LOJAS[loja as LojaDetectada] || "Essa loja"} não mostra o preço para conferir`;
 }
 
@@ -151,11 +152,11 @@ export async function lerNaLoja(url: string, precoAnunciado = 0): Promise<Leitur
     if (!p) return semAcesso("O Mercado Livre não abriu a página");
     return p.acabou ? acabou("Acabou no Mercado Livre") : lida(p.preco, p.preco_antigo);
   }
-  if (loja === "boticario" || loja === "natura") {
+  if (loja === "boticario" || loja === "natura" || loja === "magalu" || loja === "jequiti" || loja === "shein") {
     // Sem API publica: o preco vem da propria pagina (meta product:price / JSON-LD),
     // pela mesma leitura segura usada para foto e titulo. Se o portal barrar (403 de bot), fica sem conferir.
     const meta = await extrairMetadadosUrl(url).catch(() => null);
-    if (!meta || !(meta.precoAtual > 0)) return semAcesso(`A página ${loja === "natura" ? "da Natura/Avon" : "do Grupo Boticário"} não mostrou o preço para conferir`);
+    if (!meta || !(meta.precoAtual > 0)) return semAcesso(`A página da ${NOMES_LOJAS[loja] || "loja"} não mostrou o preço para conferir`);
     return lida(meta.precoAtual, meta.precoAntigo);
   }
   const s = await precoProdutoShopee(url);

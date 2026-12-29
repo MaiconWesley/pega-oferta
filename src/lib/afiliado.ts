@@ -11,6 +11,11 @@ export type LojaDetectada =
   | "awin"
   | "boticario"
   | "natura"
+  | "magalu"
+  | "jequiti"
+  | "shein"
+  | "tiktok"
+  | "kwai"
   | "outra";
 
 export const NOMES_LOJAS: Record<LojaDetectada, string> = {
@@ -21,11 +26,16 @@ export const NOMES_LOJAS: Record<LojaDetectada, string> = {
   awin: "Awin",
   boticario: "Grupo Boticário",
   natura: "Natura / Avon",
+  magalu: "Magalu",
+  jequiti: "Jequiti",
+  shein: "Shein",
+  tiktok: "TikTok Shop",
+  kwai: "Kwai Shop",
   outra: "Loja",
 };
 
 /** Lojas com link oficial de afiliado. So esses links vao para os grupos. */
-export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario", "natura"] as const;
+export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario", "natura", "magalu", "jequiti", "shein", "tiktok", "kwai"] as const;
 export type LojaOficial = (typeof LOJAS_OFICIAIS)[number];
 
 export function ehLojaOficial(loja: string): loja is LojaOficial {
@@ -76,6 +86,14 @@ const DOMINIOS_LOJA: Record<LojaOficial, readonly string[]> = {
   // vende as duas marcas), Espaco Digital legado (natura.com.br/consultoria/<nome>) e
   // Avon Conecta legado (<nome>.loja.avon.com.br).
   natura: ["natura.com.br", "natura.com", "avon.com.br", "avon.com"],
+  // Magalu divulgador (Magazine Você): a loja e o 1o pedaco do caminho em magazinevoce.com.br.
+  magalu: ["magazineluiza.com.br", "magalu.com.br", "magalu.com", "magazinevoce.com.br"],
+  // Jequiti consultora: Minha Loja em minhaloja.jequiti.com.br/<loja>/...
+  jequiti: ["jequiti.com.br"],
+  shein: ["shein.com.br", "shein.com"],
+  // TikTok Shop: produto/vitrine no shop.tiktok.com e link curto do app (vt/vm.tiktok.com).
+  tiktok: ["tiktok.com"],
+  kwai: ["kwai.com", "kwai.com.br", "kw.ai"],
 };
 
 /** Portal do Grupo Boticário dono do link (a tag e configurada por portal). null = nao e do grupo. */
@@ -149,6 +167,9 @@ export function detectarLoja(urlStr: string): LojaDetectada {
   if (/(^|\.)(shope\.ee|shp\.ee|shopee\.[a-z.]+)$/.test(host)) return "shopee";
   if (/(^|\.)aliexpress\.[a-z.]+$/.test(host)) return "aliexpress";
   if (/(^|\.)(awin1\.com|tidd\.ly)$/.test(host)) return "awin";
+  if (/(^|\.)shein\.[a-z.]+$/.test(host)) return "shein";
+  if (/(^|\.)tiktok\.[a-z.]+$/.test(host)) return "tiktok";
+  if (/(^|\.)(kwai\.[a-z.]+|kw\.ai)$/.test(host)) return "kwai";
   return "outra";
 }
 
@@ -174,6 +195,9 @@ export function linkDeLojaOficial(url: string | null | undefined): boolean {
   }
   if (!hostDeLoja(host)) return false;
   if (/mercadoli[vb]re\.com(\.[a-z]{2})?\/(sec|social)\//i.test(u)) return false;
+  // TikTok/Kwai: video ou perfil comum nao e loja; so link de shop/produto/vitrine.
+  if (detectarLoja(u) === "tiktok") return /^(shop|vt|vm)\.tiktok\.com$/i.test(host) || /tiktok\.com\/(shop|t)\//i.test(u);
+  if (detectarLoja(u) === "kwai") return /kwai\.(com|com\.br)\/(shop|loja|produto|@)/i.test(u) || host === "kw.ai";
   return true;
 }
 
@@ -194,6 +218,11 @@ export function ehPaginaDeProduto(url: string): boolean {
   // Portais do Grupo Boticário sao VTEX: pagina de produto termina em /p (ou /p/<id>)
   if (loja === "boticario") return /\/p(?:\/[a-z0-9-]+)?\/?(?:[?#]|$)/i.test(url) || /\/produto\//i.test(url);
   // Natura/Avon: produto dentro da consultoria, ou pagina de produto da loja Avon Conecta
+  if (loja === "magalu") return /\/p\/[a-z0-9]+/i.test(url) || /\/produto\//i.test(url);
+  if (loja === "jequiti") return /\/produto\//i.test(url) || /\/p(?:\/|$)/i.test(url);
+  if (loja === "shein") return /-p-\d+/i.test(url) || /\/product\//i.test(url);
+  if (loja === "tiktok") return /shop\.tiktok\.com|vt\.tiktok\.com|vm\.tiktok\.com/i.test(url);
+  if (loja === "kwai") return /kwai\.(com|com\.br)\/(shop|loja|produto)/i.test(url);
   if (loja === "natura") return /\/consultoria\/[^/]+\/.+/i.test(url) || /\/produto\//i.test(url) || (/\.loja\.avon\.com\.br\/.+/i.test(url) && !/\.loja\.avon\.com\.br\/?(?:[?#]|$)/i.test(url));
   return /\/item\/\d+\.html/.test(url);
 }
@@ -283,6 +312,10 @@ function produtoUnicoNoHtml(html: string): string | null {
     // Natura/Avon: produto na Minha Loja/Espaco Digital de uma consultoria, ou no Avon Conecta
     [/https?:\/\/(?:www\.)?(?:minhaloja\.natura\.com|natura\.com\.br)\/consultoria\/[^"'\s<>?#]+\/[^"'\s<>?#]+/gi, (m) => [`nat:${m[0]}`, m[0]]],
     [/https?:\/\/[^"'\s<>?#/]+\.loja\.avon\.com\.br\/[^"'\s<>?#]+/gi, (m) => [`nat:${m[0]}`, m[0]]],
+    [/https?:\/\/(?:www\.)?(?:magazineluiza|magazinevoce)\.com\.br\/[^"'\s<>?#]+\/p\/[a-z0-9]+[^"'\s<>?#]*/gi, (m) => [`mag:${m[0]}`, m[0]]],
+    [/https?:\/\/(?:www\.|minhaloja\.)?jequiti\.com\.br\/[^"'\s<>?#]+/gi, (m) => [`jeq:${m[0]}`, m[0]]],
+    [/https?:\/\/(?:www\.|m\.|onelink\.)?shein\.com(?:\.br)?\/[^"'\s<>?#]+/gi, (m) => [`she:${m[0]}`, m[0]]],
+    [/https?:\/\/(?:shop|vt|vm)\.tiktok\.com\/[^"'\s<>?#]+/gi, (m) => [`tik:${m[0]}`, m[0]]],
   ];
   for (const [re, f] of padroes) {
     for (const m of texto.matchAll(re)) {
@@ -331,7 +364,7 @@ export function tagNoLink(url: string): string {
     const q = new URL(url).searchParams;
     const shopee = q.get("utm_source") || "";
     return (
-      q.get("tag") || q.get("matt_word") || (/^an_/.test(shopee) ? shopee.slice(3) : "") || q.get("aff_short_key") || q.get("aff_fcid")?.slice(0, 10) || q.get("af_id") || q.get("aff_id") || q.get("pub_id") || ""
+      q.get("tag") || q.get("matt_word") || (/^an_/.test(shopee) ? shopee.slice(3) : "") || q.get("aff_short_key") || q.get("aff_fcid")?.slice(0, 10) || q.get("af_id") || q.get("aff_id") || q.get("pub_id") || q.get("koc_id") || q.get("promoter_id") || q.get("creator_id") || ""
     ).slice(0, 60);
   } catch {
     return "";
@@ -396,13 +429,14 @@ export function extrairHashDedup(urlStr: string, tituloFallback = ""): string {
   }
 
   // Minha loja/consultoria: o mesmo produto na loja de outra pessoa e o mesmo produto
-  if (loja === "boticario" || loja === "natura") {
+  if (loja === "boticario" || loja === "natura" || loja === "magalu" || loja === "jequiti") {
     try {
       const u = new URL(urlStr);
       let host = u.hostname.toLowerCase();
       let caminho = u.pathname.toLowerCase();
       if (/^minhaloja\.(grupoboticario|eudora)\.com\.br$/.test(host)) caminho = caminho.replace(/^\/[^/]+/, "");
       caminho = caminho.replace(/\/consultoria\/[^/]+/, "/consultoria");
+      if (/magazinevoce\.com\.br$/.test(host) || /^minhaloja\.jequiti\.com\.br$/.test(host)) caminho = caminho.replace(/^\/[^/]+/, "");
       if (/\.loja\.avon\.com\.br$/.test(host)) host = "loja.avon.com.br";
       const digest = crypto.createHash("sha1").update(`${host}${caminho.replace(/\/+$/, "")}`).digest("hex").slice(0, 12);
       return `${loja}:${digest}`;
@@ -657,6 +691,147 @@ export function erroLinkModeloNatura(valor?: string | null): string | null {
   return "Não consegui aprender a sua consultoria desse link (Natura/Avon). Cole o link da sua loja (minhaloja.natura.com/consultoria/seu-nome, natura.com.br/consultoria/seu-nome ou seu-nome.loja.avon.com.br), ou só o nome da consultoria.";
 }
 
+
+/**
+ * Magalu (Parceiro Magalu / Magazine Você) e Jequiti (Minha Loja da consultora):
+ * a comissao vai para a loja do caminho — magazinevoce.com.br/<loja>/... e
+ * minhaloja.jequiti.com.br/<loja>/... Converter e trocar a loja do link que
+ * chegou pela sua; produto do site comum ganha o prefixo da sua loja.
+ */
+export type LinkModeloLoja = { tipo: "vazio" } | { tipo: "invalido" } | { tipo: "loja"; loja: string };
+
+function slugLoja(valor: string): string {
+  const slug = decodeURIComponent(valor || "").trim().toLowerCase().replace(/^@/, "");
+  return /^[a-z0-9][a-z0-9._-]{1,59}$/.test(slug) && !["produto","produtos","categoria","categorias","busca","login","carrinho","checkout","p"].includes(slug) ? slug : "";
+}
+
+export function lojaMagalu(urlStr: string | null | undefined): string | null {
+  try {
+    const u = new URL(/^https?:\/\//i.test((urlStr || "").trim()) ? (urlStr || "").trim() : `https://${(urlStr || "").trim()}`);
+    if (!/(^|\.)magazinevoce\.com\.br$/i.test(u.hostname)) return null;
+    return slugLoja(u.pathname.split("/").filter(Boolean)[0] || "") || null;
+  } catch { return null; }
+}
+
+export function lojaJequiti(urlStr: string | null | undefined): string | null {
+  try {
+    const u = new URL(/^https?:\/\//i.test((urlStr || "").trim()) ? (urlStr || "").trim() : `https://${(urlStr || "").trim()}`);
+    if (!/^minhaloja\.jequiti\.com\.br$/i.test(u.hostname)) return null;
+    return slugLoja(u.pathname.split("/").filter(Boolean)[0] || "") || null;
+  } catch { return null; }
+}
+
+export function lerLinkModeloMagalu(valor?: string | null): LinkModeloLoja {
+  const limpa = tagValida(valor);
+  if (!limpa) return { tipo: "vazio" };
+  const loja = lojaMagalu(limpa) || slugLoja(limpa);
+  return loja ? { tipo: "loja", loja } : { tipo: "invalido" };
+}
+
+export function lerLinkModeloJequiti(valor?: string | null): LinkModeloLoja {
+  const limpa = tagValida(valor);
+  if (!limpa) return { tipo: "vazio" };
+  const loja = lojaJequiti(limpa) || slugLoja(limpa);
+  return loja ? { tipo: "loja", loja } : { tipo: "invalido" };
+}
+
+export const normalizarLinkModeloMagalu = (valor?: string | null) => {
+  const m = lerLinkModeloMagalu(valor);
+  return m.tipo === "loja" ? `https://www.magazinevoce.com.br/${encodeURIComponent(m.loja)}` : "";
+};
+export const normalizarLinkModeloJequiti = (valor?: string | null) => {
+  const m = lerLinkModeloJequiti(valor);
+  return m.tipo === "loja" ? `https://minhaloja.jequiti.com.br/${encodeURIComponent(m.loja)}` : "";
+};
+
+export function erroLinkModeloMagalu(valor?: string | null): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto) || lerLinkModeloMagalu(bruto).tipo !== "invalido") return null;
+  return "Não consegui aprender a sua loja Magalu desse link. Cole o link da sua loja do Parceiro Magalu (magazinevoce.com.br/sua-loja) ou só o nome da loja.";
+}
+export function erroLinkModeloJequiti(valor?: string | null): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto) || lerLinkModeloJequiti(bruto).tipo !== "invalido") return null;
+  return "Não consegui aprender a sua loja Jequiti desse link. Cole o link da sua Minha Loja (minhaloja.jequiti.com.br/sua-loja) ou só o nome da loja.";
+}
+
+/**
+ * Shein: o link oficial nasce no app (onelink.shein.com) com o ID do afiliado
+ * embutido (koc_id/promoter_id). O modelo aprendido e o parametro+valor do link
+ * que a pessoa gerou; converter reaplica esse parametro no produto que chegou.
+ */
+export type LinkModeloShein = { tipo: "vazio" } | { tipo: "invalido" } | { tipo: "param"; param: string; valor: string };
+const PARAMS_SHEIN = ["koc_id", "promoter_id", "aff_id", "af_id", "affiliate_id"];
+
+export function lerLinkModeloShein(valor?: string | null): LinkModeloShein {
+  const limpa = tagValida(valor);
+  if (!limpa) return { tipo: "vazio" };
+  if (/^https?:\/\//i.test(limpa) || limpa.includes("=")) {
+    try {
+      const q = /^https?:\/\//i.test(limpa) ? new URL(limpa).searchParams : new URLSearchParams(limpa.replace(/^\?/, ""));
+      for (const param of PARAMS_SHEIN) {
+        const v = (q.get(param) || "").trim();
+        if (v) return { tipo: "param", param, valor: v.slice(0, 80) };
+      }
+      return { tipo: "invalido" };
+    } catch { return { tipo: "invalido" }; }
+  }
+  if (/^[A-Za-z0-9_-]{3,80}$/.test(limpa)) return { tipo: "param", param: "koc_id", valor: limpa };
+  return { tipo: "invalido" };
+}
+export const normalizarLinkModeloShein = (valor?: string | null) => {
+  const m = lerLinkModeloShein(valor);
+  return m.tipo === "param" ? `${m.param}=${encodeURIComponent(m.valor)}` : "";
+};
+export function erroLinkModeloShein(valor?: string | null): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto) || lerLinkModeloShein(bruto).tipo !== "invalido") return null;
+  return "Não consegui aprender o seu ID Shein desse link. No app da Shein, gere um link no Centro de Afiliados e cole aqui o link comprido (com koc_id= ou promoter_id=), ou cole só o seu ID.";
+}
+
+/**
+ * TikTok Shop e Kwai Shop: o link de afiliado nasce dentro do app, com o
+ * rastreio embutido — nao da para converter o link de outra pessoa trocando um
+ * parametro. O cadastro guarda o @/creator_id para reconhecer o link dele:
+ * link dele passa, link de terceiro fica sem conversao e o disparo bloqueia.
+ */
+export type LinkModeloSocial = { tipo: "vazio" } | { tipo: "invalido" } | { tipo: "conta"; conta: string };
+
+export function lerLinkModeloSocial(valor?: string | null): LinkModeloSocial {
+  const limpa = tagValida(valor);
+  if (!limpa) return { tipo: "vazio" };
+  if (/^https?:\/\//i.test(limpa)) {
+    try {
+      const u = new URL(limpa);
+      const creator = (u.searchParams.get("creator_id") || "").trim();
+      if (creator) return { tipo: "conta", conta: creator.slice(0, 80) };
+      const arroba = u.pathname.split("/").filter(Boolean).find((x) => x.startsWith("@"));
+      if (arroba && slugLoja(arroba)) return { tipo: "conta", conta: slugLoja(arroba) };
+      return { tipo: "invalido" };
+    } catch { return { tipo: "invalido" }; }
+  }
+  const conta = slugLoja(limpa) || (/^[A-Za-z0-9_-]{3,80}$/.test(limpa) ? limpa : "");
+  return conta ? { tipo: "conta", conta } : { tipo: "invalido" };
+}
+export const normalizarLinkModeloSocial = (valor?: string | null) => {
+  const m = lerLinkModeloSocial(valor);
+  return m.tipo === "conta" ? m.conta : "";
+};
+export function erroLinkModeloSocial(valor?: string | null, rede = "TikTok Shop"): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto) || lerLinkModeloSocial(bruto).tipo !== "invalido") return null;
+  return `Não consegui aprender a sua conta ${rede} desse link. Cole o link da sua vitrine/perfil de afiliado (com @seuusuario ou creator_id=), ou só o seu @.`;
+}
+
+/** O link social carrega a conta cadastrada (@ no caminho ou creator_id)? */
+function linkSocialDaConta(url: string, conta: string): boolean {
+  try {
+    const u = new URL(url);
+    if ((u.searchParams.get("creator_id") || "") === conta) return true;
+    return u.pathname.toLowerCase().includes(`@${conta.toLowerCase()}`);
+  } catch { return false; }
+}
+
 type MarcaComBoticario = Partial<Record<string, string>>;
 
 export function valorModeloBoticario(marca: MarcaComBoticario | null | undefined, portal: PortalBoticario): string {
@@ -679,7 +854,8 @@ export function converterLinkAfiliado(
     | "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id" | "awin_id"
     | "boticario_oboticario" | "boticario_eudora" | "boticario_qdb" | "boticario_belezanaweb" | "boticario_vult" | "boticario_oui" | "boticario_truss"
     | "natura_avon_loja"
-  >
+  > &
+    Partial<Pick<Marca, "magalu_loja" | "jequiti_loja" | "shein_id" | "tiktok_loja" | "kwai_loja">>
 ): { urlAfiliado: string; loja: LojaDetectada; convertido: boolean } {
   const loja = detectarLoja(urlExpandida);
 
@@ -723,6 +899,9 @@ export function converterLinkAfiliado(
       "af_click_lookback",
       // Mercado Livre
       "forceInApp",
+      "koc_id",
+      "promoter_id",
+      "creator_id",
       "matt_event_ts",
       "matt_d2id",
     ];
@@ -829,6 +1008,54 @@ export function converterLinkAfiliado(
       return { urlAfiliado: u.toString(), loja, convertido: true };
     }
 
+
+    // Magalu: troca a loja do Magazine Você pela sua; produto do site comum
+    // (magazineluiza.com.br/<produto>/p/<id>) ganha o prefixo da sua loja.
+    if (loja === "magalu") {
+      const modelo = lerLinkModeloMagalu(marca.magalu_loja);
+      if (modelo.tipo !== "loja") return { urlAfiliado: u.toString(), loja, convertido: false };
+      const partes = u.pathname.split("/").filter(Boolean);
+      if (lojaMagalu(urlExpandida)) partes[0] = modelo.loja;
+      else if (partes.length) partes.unshift(modelo.loja);
+      else return { urlAfiliado: u.toString(), loja, convertido: false };
+      u.hostname = "www.magazinevoce.com.br";
+      u.pathname = `/${partes.join("/")}`;
+      u.search = "";
+      return { urlAfiliado: u.toString(), loja, convertido: true };
+    }
+
+    // Jequiti: troca a loja da Minha Loja pela sua; produto do site comum
+    // ganha o prefixo da sua loja.
+    if (loja === "jequiti") {
+      const modelo = lerLinkModeloJequiti(marca.jequiti_loja);
+      if (modelo.tipo !== "loja") return { urlAfiliado: u.toString(), loja, convertido: false };
+      const partes = u.pathname.split("/").filter(Boolean);
+      if (lojaJequiti(urlExpandida)) partes[0] = modelo.loja;
+      else if (partes.length) partes.unshift(modelo.loja);
+      else return { urlAfiliado: u.toString(), loja, convertido: false };
+      u.hostname = "minhaloja.jequiti.com.br";
+      u.pathname = `/${partes.join("/")}`;
+      u.search = "";
+      return { urlAfiliado: u.toString(), loja, convertido: true };
+    }
+
+    // Shein: reaplica o parametro do seu ID aprendido do link do app.
+    if (loja === "shein") {
+      const modelo = lerLinkModeloShein(marca.shein_id);
+      if (modelo.tipo !== "param") return { urlAfiliado: u.toString(), loja, convertido: false };
+      for (const param of PARAMS_SHEIN) u.searchParams.delete(param);
+      u.searchParams.set(modelo.param, modelo.valor);
+      return { urlAfiliado: u.toString(), loja, convertido: true };
+    }
+
+    // TikTok Shop / Kwai Shop: link nasce no app. O seu passa como esta;
+    // o de outra pessoa nao converte (disparo bloqueia sem a sua conta).
+    if (loja === "tiktok" || loja === "kwai") {
+      const modelo = lerLinkModeloSocial(loja === "tiktok" ? marca.tiktok_loja : marca.kwai_loja);
+      const meu = modelo.tipo === "conta" && linkSocialDaConta(urlExpandida, modelo.conta);
+      return { urlAfiliado: urlExpandida, loja, convertido: meu };
+    }
+
     // Awin: o link ja traz o ID da loja (awinmid). Mantem a loja e troca so o
     // afiliado (awinaffid) pelo seu Publisher ID.
     if (awin && loja === "awin") {
@@ -869,12 +1096,13 @@ export function linkCurtoShopee(url: string): boolean {
  */
 export function linkComTagDoUsuario(
   url: string | null | undefined,
-  marca: Pick<
+  marca: (Pick<
     Marca,
     | "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"
     | "boticario_oboticario" | "boticario_eudora" | "boticario_qdb" | "boticario_belezanaweb" | "boticario_vult" | "boticario_oui" | "boticario_truss"
     | "natura_avon_loja"
-  > | null | undefined,
+  > &
+    Partial<Pick<Marca, "magalu_loja" | "jequiti_loja" | "shein_id" | "tiktok_loja" | "kwai_loja">>) | null | undefined,
   opcoes: { shopeeApiAtiva: boolean; urlOriginal?: string | null }
 ): boolean {
   if (!url || !marca) return false;
@@ -935,6 +1163,22 @@ export function linkComTagDoUsuario(
   if (loja === "natura") {
     const modelo = lerLinkModeloNatura(marca.natura_avon_loja);
     return modelo.tipo === "consultoria" && nomeConsultoriaNaturaAvon(url) === modelo.nome;
+  }
+  if (loja === "magalu") {
+    const modelo = lerLinkModeloMagalu(marca.magalu_loja);
+    return modelo.tipo === "loja" && lojaMagalu(url) === modelo.loja;
+  }
+  if (loja === "jequiti") {
+    const modelo = lerLinkModeloJequiti(marca.jequiti_loja);
+    return modelo.tipo === "loja" && lojaJequiti(url) === modelo.loja;
+  }
+  if (loja === "shein") {
+    const modelo = lerLinkModeloShein(marca.shein_id);
+    return modelo.tipo === "param" && u.searchParams.get(modelo.param) === modelo.valor;
+  }
+  if (loja === "tiktok" || loja === "kwai") {
+    const modelo = lerLinkModeloSocial(loja === "tiktok" ? marca.tiktok_loja : marca.kwai_loja);
+    return modelo.tipo === "conta" && linkSocialDaConta(url, modelo.conta);
   }
   return false;
 }

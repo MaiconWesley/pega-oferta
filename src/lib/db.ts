@@ -27,6 +27,16 @@ export interface Marca {
   boticario_truss: string;
   /** Natura/Avon: link da Minha Loja da consultoria (normalizado). "" = sem loja ligada. */
   natura_avon_loja: string;
+  /** Magalu (Magazine Você): link da loja do divulgador. "" = sem loja ligada. */
+  magalu_loja: string;
+  /** Jequiti: link da Minha Loja da consultora. "" = sem loja ligada. */
+  jequiti_loja: string;
+  /** Shein: link-modelo/ID de afiliado aprendido do link do app. "" = sem ID ligado. */
+  shein_id: string;
+  /** TikTok Shop: @/creator_id do criador afiliado. "" = sem conta ligada. */
+  tiktok_loja: string;
+  /** Kwai Shop: @/link da loja do criador. "" = sem conta ligada. */
+  kwai_loja: string;
   template_mensagem: string;
   ativa: number;
   criado_em: string;
@@ -207,6 +217,11 @@ export function getDb(): DatabaseSync {
       boticario_oui TEXT NOT NULL DEFAULT '',
       boticario_truss TEXT NOT NULL DEFAULT '',
       natura_avon_loja TEXT NOT NULL DEFAULT '',
+      magalu_loja TEXT NOT NULL DEFAULT '',
+      jequiti_loja TEXT NOT NULL DEFAULT '',
+      shein_id TEXT NOT NULL DEFAULT '',
+      tiktok_loja TEXT NOT NULL DEFAULT '',
+      kwai_loja TEXT NOT NULL DEFAULT '',
       template_mensagem TEXT NOT NULL,
       ativa INTEGER NOT NULL DEFAULT 1,
       criado_em TEXT NOT NULL
@@ -309,7 +324,7 @@ export function getDb(): DatabaseSync {
   }
 
   // Grupo Boticário: um link-modelo por portal (banco antigo ganha as colunas vazias)
-  for (const coluna of ["boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss", "natura_avon_loja"]) {
+  for (const coluna of ["boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss", "natura_avon_loja", "magalu_loja", "jequiti_loja", "shein_id", "tiktok_loja", "kwai_loja"]) {
     try {
       db.exec(`ALTER TABLE marcas ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);
     } catch {

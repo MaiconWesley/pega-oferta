@@ -1,4 +1,4 @@
-import { erroLinkModeloBoticario, erroLinkModeloNatura, erroTagMercadoLivre, NOMES_PORTAIS_BOTICARIO, normalizarLinkModeloBoticario, normalizarLinkModeloNatura, normalizarTagMercadoLivre, PORTAIS_BOTICARIO, CAMPO_PORTAL_BOTICARIO } from "@/lib/afiliado";
+import { erroLinkModeloBoticario, erroLinkModeloJequiti, erroLinkModeloMagalu, erroLinkModeloNatura, erroLinkModeloShein, erroLinkModeloSocial, erroTagMercadoLivre, NOMES_PORTAIS_BOTICARIO, normalizarLinkModeloBoticario, normalizarLinkModeloJequiti, normalizarLinkModeloMagalu, normalizarLinkModeloNatura, normalizarLinkModeloShein, normalizarLinkModeloSocial, normalizarTagMercadoLivre, PORTAIS_BOTICARIO, CAMPO_PORTAL_BOTICARIO } from "@/lib/afiliado";
 import { NextResponse } from "next/server";
 import { lerCorpo } from "@/lib/corpo";
 import { getDb, type Marca } from "@/lib/db";
@@ -9,7 +9,7 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
   const db = getDb();
-  const body = await lerCorpo<Partial<Marca>>(req, "nome", "nichos", "palavras_bloqueadas", "amazon_tag", "shopee_id", "mercadolivre_tag", "aliexpress_id", "awin_id", "boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss", "natura_avon_loja", "template_mensagem");
+  const body = await lerCorpo<Partial<Marca>>(req, "nome", "nichos", "palavras_bloqueadas", "amazon_tag", "shopee_id", "mercadolivre_tag", "aliexpress_id", "awin_id", "boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss", "natura_avon_loja", "magalu_loja", "jequiti_loja", "shein_id", "tiktok_loja", "kwai_loja", "template_mensagem");
 
   const atual = db.prepare("SELECT * FROM marcas WHERE id = ?").get(id) as Marca | undefined;
   if (!atual) {
@@ -28,6 +28,15 @@ export async function PATCH(
   if (body.natura_avon_loja !== undefined) {
     const erroNatura = erroLinkModeloNatura(body.natura_avon_loja);
     if (erroNatura) return NextResponse.json({ erro: erroNatura }, { status: 400 });
+  }
+  for (const [campo, erro] of [
+    ["magalu_loja", erroLinkModeloMagalu(body.magalu_loja)],
+    ["jequiti_loja", erroLinkModeloJequiti(body.jequiti_loja)],
+    ["shein_id", erroLinkModeloShein(body.shein_id)],
+    ["tiktok_loja", erroLinkModeloSocial(body.tiktok_loja, "TikTok Shop")],
+    ["kwai_loja", erroLinkModeloSocial(body.kwai_loja, "Kwai Shop")],
+  ] as const) {
+    if (body[campo] !== undefined && erro) return NextResponse.json({ erro }, { status: 400 });
   }
   const bot = (campo: keyof Marca, atualValor?: string) =>
     body[campo] !== undefined ? normalizarLinkModeloBoticario(body[campo] as string) : atualValor || "";
@@ -52,6 +61,11 @@ export async function PATCH(
       boticario_oui = ?,
       boticario_truss = ?,
       natura_avon_loja = ?,
+      magalu_loja = ?,
+      jequiti_loja = ?,
+      shein_id = ?,
+      tiktok_loja = ?,
+      kwai_loja = ?,
       template_mensagem = ?
     WHERE id = ?
   `).run(
@@ -73,6 +87,11 @@ export async function PATCH(
     bot("boticario_oui", atual.boticario_oui),
     bot("boticario_truss", atual.boticario_truss),
     body.natura_avon_loja !== undefined ? normalizarLinkModeloNatura(body.natura_avon_loja) : atual.natura_avon_loja || "",
+    body.magalu_loja !== undefined ? normalizarLinkModeloMagalu(body.magalu_loja) : atual.magalu_loja || "",
+    body.jequiti_loja !== undefined ? normalizarLinkModeloJequiti(body.jequiti_loja) : atual.jequiti_loja || "",
+    body.shein_id !== undefined ? normalizarLinkModeloShein(body.shein_id) : atual.shein_id || "",
+    body.tiktok_loja !== undefined ? normalizarLinkModeloSocial(body.tiktok_loja) : atual.tiktok_loja || "",
+    body.kwai_loja !== undefined ? normalizarLinkModeloSocial(body.kwai_loja) : atual.kwai_loja || "",
     body.template_mensagem ?? atual.template_mensagem,
     id
   );

@@ -31,6 +31,11 @@ interface Marca {
   boticario_oui: string;
   boticario_truss: string;
   natura_avon_loja: string;
+  magalu_loja: string;
+  jequiti_loja: string;
+  shein_id: string;
+  tiktok_loja: string;
+  kwai_loja: string;
   template_mensagem: string;
 }
 
@@ -147,6 +152,97 @@ const LOJAS = [
     ],
     link: "https://minhaloja.natura.com/consultoria/seu-nome",
   },
+
+  {
+    id: "eudora",
+    nome: "Eudora",
+    logo: "/logos/eudora.svg",
+    campo: "boticario_eudora",
+    rotulo: "Link da sua loja Eudora",
+    exemplo: "minhaloja.eudora.com.br/sua-loja/produto/...",
+    portal: "https://www.eudora.com.br/",
+    passos: [
+      "A Eudora é do Grupo Boticário, com loja própria: minhaloja.eudora.com.br/sua-loja.",
+      "Cole aqui um link da sua loja Eudora. Link de outra loja Eudora sai com a sua no lugar.",
+      "Sem link colado, a oferta Eudora fica sem comissão e o disparo bloqueia.",
+    ],
+    link: "https://minhaloja.eudora.com.br/sua-loja/produto/123",
+  },
+  {
+    id: "magalu",
+    nome: "Magalu",
+    logo: "/logos/magalu.png",
+    campo: "magalu_loja",
+    rotulo: "Link da sua loja (Parceiro Magalu)",
+    exemplo: "magazinevoce.com.br/sua-loja",
+    portal: "https://www.parceiromagalu.com.br/",
+    passos: [
+      "No Parceiro Magalu (Magazine Você) você tem uma loja: magazinevoce.com.br/sua-loja.",
+      "Cole aqui o link da sua loja ou só o nome dela. Produto do site comum e link de outra loja saem com a sua loja no lugar.",
+      "Sem loja colada, a oferta Magalu fica sem comissão e o disparo bloqueia.",
+    ],
+    link: "https://www.magazinevoce.com.br/sua-loja",
+  },
+  {
+    id: "jequiti",
+    nome: "Jequiti",
+    logo: "/logos/jequiti.svg",
+    campo: "jequiti_loja",
+    rotulo: "Link da sua Minha Loja Jequiti",
+    exemplo: "minhaloja.jequiti.com.br/sua-loja",
+    portal: "https://minhaloja.jequiti.com.br/",
+    passos: [
+      "Como consultora Jequiti você tem a Minha Loja: minhaloja.jequiti.com.br/sua-loja.",
+      "Cole aqui o link da sua loja ou só o nome dela. Link de outra consultora sai com a sua loja no lugar.",
+      "Sem loja colada, a oferta Jequiti fica sem comissão e o disparo bloqueia.",
+    ],
+    link: "https://minhaloja.jequiti.com.br/sua-loja",
+  },
+  {
+    id: "shein",
+    nome: "Shein",
+    logo: "/logos/shein.svg",
+    campo: "shein_id",
+    rotulo: "Link seu do Centro de Afiliados (ou seu ID)",
+    exemplo: "onelink.shein.com/...?koc_id=seu_id",
+    portal: "https://m.shein.com/br/affiliate/recruit",
+    passos: [
+      "No app da Shein, entre no Centro de Afiliados e gere o link de um produto (Converter Link).",
+      "Cole aqui esse link comprido: o sistema aprende o seu ID (koc_id/promoter_id) e reaplica nos produtos que chegarem. Vale também colar só o ID.",
+      "Sem ID colado, a oferta Shein fica sem comissão e o disparo bloqueia.",
+    ],
+    link: "https://onelink.shein.com/...?koc_id=seu_id",
+  },
+  {
+    id: "tiktok",
+    nome: "TikTok Shop",
+    logo: "/logos/tiktok.svg",
+    campo: "tiktok_loja",
+    rotulo: "Seu @ de criador afiliado",
+    exemplo: "@seuusuario",
+    portal: "https://shop.tiktok.com/",
+    passos: [
+      "O link de afiliado do TikTok Shop nasce dentro do app, na sua conta de criador aprovada, e vale até 100 dias.",
+      "Cole aqui o seu @ (ou o link da sua vitrine). Link seu passa; link de outro criador não converte e o disparo bloqueia, para não postar com a comissão de outro.",
+      "Para ofertar um produto novo, gere o link dele no app e cole na fonte/manual: ele entra já com a sua conta.",
+    ],
+    link: "https://shop.tiktok.com/@seuusuario",
+  },
+  {
+    id: "kwai",
+    nome: "Kwai Shop",
+    logo: "/logos/kwai.svg",
+    campo: "kwai_loja",
+    rotulo: "Seu @ no Kwai",
+    exemplo: "@seuusuario",
+    portal: "https://www.kwai.com/",
+    passos: [
+      "O link de afiliado do Kwai Shop nasce dentro do app, na sua conta de criador/loja.",
+      "Cole aqui o seu @ (ou o link da sua loja). Link seu passa; link de outro criador não converte e o disparo bloqueia.",
+      "Para ofertar um produto novo, gere o link dele no app e cole na fonte/manual.",
+    ],
+    link: "https://www.kwai.com/@seuusuario",
+  },
   {
     id: "awin",
     nome: "Awin",
@@ -241,6 +337,32 @@ export default function MarcasPage() {
       if (/(^|\.)minhaloja\.natura\.com$/.test(u.hostname) || /(^|\.)natura\.com\.br$/.test(u.hostname) || /\.loja\.avon\.com\.br$/.test(u.hostname)) {
         setSelecionada({ ...selecionada, natura_avon_loja: limpo });
         setMsgExtracao({ tipo: "ok", texto: "Achei a sua consultoria Natura/Avon. Falta salvar." });
+        return;
+      }
+
+      if (/(^|\.)magazinevoce\.com\.br$/i.test(u.hostname)) {
+        setSelecionada({ ...selecionada, magalu_loja: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei a sua loja Magalu. Falta salvar." });
+        return;
+      }
+      if (/^minhaloja\.jequiti\.com\.br$/i.test(u.hostname)) {
+        setSelecionada({ ...selecionada, jequiti_loja: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei a sua loja Jequiti. Falta salvar." });
+        return;
+      }
+      if (/(^|\.)shein\.com(\.br)?$/i.test(u.hostname) && (p.get("koc_id") || p.get("promoter_id"))) {
+        setSelecionada({ ...selecionada, shein_id: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei o seu ID Shein. Falta salvar." });
+        return;
+      }
+      if (/(^|\.)tiktok\.com$/i.test(u.hostname)) {
+        setSelecionada({ ...selecionada, tiktok_loja: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei a sua conta TikTok Shop. Falta salvar." });
+        return;
+      }
+      if (/(^|\.)kwai\.com(\.br)?$/i.test(u.hostname)) {
+        setSelecionada({ ...selecionada, kwai_loja: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei a sua conta Kwai. Falta salvar." });
         return;
       }
 
@@ -390,15 +512,16 @@ export default function MarcasPage() {
             <ul className="af-etiquetas">
               {LOJAS.map((l) => {
                 const ligadosBoticario =
-                  l.id === "boticario" ? PORTAIS_BOTICARIO_UI.filter((p) => isTagReal(guardada[p.campo])).length : 0;
+                  l.id === "boticario" ? PORTAIS_BOTICARIO_UI.filter((p) => p.campo !== "boticario_eudora" && isTagReal(guardada[p.campo])).length : 0;
                 const tem = l.id === "boticario" ? ligadosBoticario > 0 : isTagReal(guardada[l.campo]);
-                const texto = l.id === "boticario" ? (tem ? `${ligadosBoticario} portal(is) ligado(s)` : "Sem comissão") : tem ? guardada[l.campo] : "Sem comissão";
+                const texto = tem ? (l.id === "boticario" ? `Conectada · ${ligadosBoticario} portal(is)` : "Conectada") : "Sem comissão";
                 return (
                   <li key={l.id}>
                     <button type="button" onClick={() => abrir(l.id)} className={tem ? "" : "is-vazia"}>
                       <img src={l.logo} alt="" />
                       <b>{l.nome}</b>
-                      <span>{texto}</span>
+                      <span className={tem ? "af-status is-ligada" : "af-status"}>{texto}</span>
+                      <small>{tem ? "Toque para editar" : "Toque para conectar"}</small>
                     </button>
                   </li>
                 );
