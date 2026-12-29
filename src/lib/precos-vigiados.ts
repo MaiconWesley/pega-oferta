@@ -71,6 +71,7 @@ export async function checarMonitor(monitorId: string): Promise<ResultadoMonitor
             boticario_vult: marca.boticario_vult || "",
             boticario_oui: marca.boticario_oui || "",
             boticario_truss: marca.boticario_truss || "",
+            natura_avon_loja: marca.natura_avon_loja || "",
           }),
           monitor.url
         );

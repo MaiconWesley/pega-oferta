@@ -30,12 +30,13 @@ interface Marca {
   boticario_vult: string;
   boticario_oui: string;
   boticario_truss: string;
+  natura_avon_loja: string;
   template_mensagem: string;
 }
 
 const PORTAIS_BOTICARIO_UI = [
   { campo: "boticario_oboticario", nome: "O Boticário / Minha Loja", host: "boticario.com.br", exemplo: "Cole um link seu do Boticário ou da sua loja (minhaloja.grupoboticario.com.br/sua-loja/produto/...)" },
-  { campo: "boticario_eudora", nome: "Eudora", host: "eudora.com.br", exemplo: "Cole um link seu gerado na Eudora" },
+  { campo: "boticario_eudora", nome: "Eudora / Minha Loja", host: "eudora.com.br", exemplo: "Cole um link seu da Eudora ou da sua loja (minhaloja.eudora.com.br/sua-loja/produto/...)" },
   { campo: "boticario_qdb", nome: "Quem Disse, Berenice?", host: "quemdisseberenice.com.br", exemplo: "Cole um link seu gerado na Quem Disse, Berenice?" },
   { campo: "boticario_belezanaweb", nome: "Beleza na Web", host: "belezanaweb.com.br", exemplo: "Cole um link seu gerado na Beleza na Web" },
   { campo: "boticario_vult", nome: "Vult", host: "vult.com.br", exemplo: "Cole um link seu gerado na Vult" },
@@ -132,6 +133,21 @@ const LOJAS = [
     link: "https://www.boticario.com.br/... (link gerado por você)",
   },
   {
+    id: "natura",
+    nome: "Natura / Avon",
+    logo: "/logos/natura-avon.svg",
+    campo: "natura_avon_loja",
+    rotulo: "Link da sua loja (consultoria)",
+    exemplo: "minhaloja.natura.com/consultoria/seu-nome",
+    portal: "https://minhaloja.natura.com/",
+    passos: [
+      "Natura e Avon são uma consultoria só: a Minha Loja (minhaloja.natura.com/consultoria/seu-nome) vende as duas marcas.",
+      "Cole aqui o link da sua loja. Vale também o Espaço Digital (natura.com.br/consultoria/seu-nome), o Avon Conecta (seu-nome.loja.avon.com.br) ou só o nome da consultoria.",
+      "Link que chegar com a consultoria de outra pessoa sai com a sua no lugar. Sem link colado, a oferta Natura/Avon fica sem comissão e o disparo bloqueia.",
+    ],
+    link: "https://minhaloja.natura.com/consultoria/seu-nome",
+  },
+  {
     id: "awin",
     nome: "Awin",
     logo: "/logos/magalu.png",
@@ -219,6 +235,12 @@ export default function MarcasPage() {
           tipo: "ok",
           texto: "Achei o ID. Falta salvar.",
         });
+        return;
+      }
+
+      if (/(^|\.)minhaloja\.natura\.com$/.test(u.hostname) || /(^|\.)natura\.com\.br$/.test(u.hostname) || /\.loja\.avon\.com\.br$/.test(u.hostname)) {
+        setSelecionada({ ...selecionada, natura_avon_loja: limpo });
+        setMsgExtracao({ tipo: "ok", texto: "Achei a sua consultoria Natura/Avon. Falta salvar." });
         return;
       }
 

@@ -25,6 +25,8 @@ export interface Marca {
   boticario_vult: string;
   boticario_oui: string;
   boticario_truss: string;
+  /** Natura/Avon: link da Minha Loja da consultoria (normalizado). "" = sem loja ligada. */
+  natura_avon_loja: string;
   template_mensagem: string;
   ativa: number;
   criado_em: string;
@@ -204,6 +206,7 @@ export function getDb(): DatabaseSync {
       boticario_vult TEXT NOT NULL DEFAULT '',
       boticario_oui TEXT NOT NULL DEFAULT '',
       boticario_truss TEXT NOT NULL DEFAULT '',
+      natura_avon_loja TEXT NOT NULL DEFAULT '',
       template_mensagem TEXT NOT NULL,
       ativa INTEGER NOT NULL DEFAULT 1,
       criado_em TEXT NOT NULL
@@ -306,7 +309,7 @@ export function getDb(): DatabaseSync {
   }
 
   // Grupo Boticário: um link-modelo por portal (banco antigo ganha as colunas vazias)
-  for (const coluna of ["boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss"]) {
+  for (const coluna of ["boticario_oboticario", "boticario_eudora", "boticario_qdb", "boticario_belezanaweb", "boticario_vult", "boticario_oui", "boticario_truss", "natura_avon_loja"]) {
     try {
       db.exec(`ALTER TABLE marcas ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);
     } catch {

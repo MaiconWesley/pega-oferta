@@ -10,6 +10,7 @@ export type LojaDetectada =
   | "aliexpress"
   | "awin"
   | "boticario"
+  | "natura"
   | "outra";
 
 export const NOMES_LOJAS: Record<LojaDetectada, string> = {
@@ -19,11 +20,12 @@ export const NOMES_LOJAS: Record<LojaDetectada, string> = {
   aliexpress: "AliExpress",
   awin: "Awin",
   boticario: "Grupo Boticário",
+  natura: "Natura / Avon",
   outra: "Loja",
 };
 
 /** Lojas com link oficial de afiliado. So esses links vao para os grupos. */
-export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario"] as const;
+export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "boticario", "natura"] as const;
 export type LojaOficial = (typeof LOJAS_OFICIAIS)[number];
 
 export function ehLojaOficial(loja: string): loja is LojaOficial {
@@ -70,6 +72,10 @@ const DOMINIOS_LOJA: Record<LojaOficial, readonly string[]> = {
     // "Minha loja" do Grupo Boticario: minhaloja.grupoboticario.com.br/<sua-loja>/produto/<id>
     "grupoboticario.com.br",
   ],
+  // Natura e Avon sao uma consultoria so: Minha Loja (minhaloja.natura.com/consultoria/<nome>,
+  // vende as duas marcas), Espaco Digital legado (natura.com.br/consultoria/<nome>) e
+  // Avon Conecta legado (<nome>.loja.avon.com.br).
+  natura: ["natura.com.br", "natura.com", "avon.com.br", "avon.com"],
 };
 
 /** Portal do Grupo Boticário dono do link (a tag e configurada por portal). null = nao e do grupo. */
@@ -187,6 +193,8 @@ export function ehPaginaDeProduto(url: string): boolean {
   if (loja === "shopee") return /-i\.\d+\.\d+|\/product\/\d+\/\d+/.test(url);
   // Portais do Grupo Boticário sao VTEX: pagina de produto termina em /p (ou /p/<id>)
   if (loja === "boticario") return /\/p(?:\/[a-z0-9-]+)?\/?(?:[?#]|$)/i.test(url) || /\/produto\//i.test(url);
+  // Natura/Avon: produto dentro da consultoria, ou pagina de produto da loja Avon Conecta
+  if (loja === "natura") return /\/consultoria\/[^/]+\/.+/i.test(url) || /\/produto\//i.test(url) || (/\.loja\.avon\.com\.br\/.+/i.test(url) && !/\.loja\.avon\.com\.br\/?(?:[?#]|$)/i.test(url));
   return /\/item\/\d+\.html/.test(url);
 }
 
@@ -271,7 +279,10 @@ function produtoUnicoNoHtml(html: string): string | null {
     // Grupo Boticario (VTEX): pagina-agregadora com um unico produto /p dentro (sites/RSS de ofertas)
     [/https?:\/\/(?:www\.)?(?:(?:boticario|oboticario|eudora|quemdisseberenice|qdb|belezanaweb|vult|trussprofessional)\.com\.br|ouiparis\.com)\/[^"'\s<>?#]*\/p(?:[^"'\s<>?#]*)?/gi, (m) => [`bot:${m[0]}`, m[0]]],
     // Grupo Boticario "minha loja": /<loja-do-afiliado>/produto/<id>
-    [/https?:\/\/minhaloja\.grupoboticario\.com\.br\/[^"'\s<>?#]+\/produto\/\d+/gi, (m) => [`bot:${m[0]}`, m[0]]],
+    [/https?:\/\/minhaloja\.(?:grupoboticario|eudora)\.com\.br\/[^"'\s<>?#]+\/produto\/\d+/gi, (m) => [`bot:${m[0]}`, m[0]]],
+    // Natura/Avon: produto na Minha Loja/Espaco Digital de uma consultoria, ou no Avon Conecta
+    [/https?:\/\/(?:www\.)?(?:minhaloja\.natura\.com|natura\.com\.br)\/consultoria\/[^"'\s<>?#]+\/[^"'\s<>?#]+/gi, (m) => [`nat:${m[0]}`, m[0]]],
+    [/https?:\/\/[^"'\s<>?#/]+\.loja\.avon\.com\.br\/[^"'\s<>?#]+/gi, (m) => [`nat:${m[0]}`, m[0]]],
   ];
   for (const [re, f] of padroes) {
     for (const m of texto.matchAll(re)) {
@@ -384,6 +395,20 @@ export function extrairHashDedup(urlStr: string, tituloFallback = ""): string {
     if (m) return `aliexpress:${m[1]}`;
   }
 
+  // Minha loja/consultoria: o mesmo produto na loja de outra pessoa e o mesmo produto
+  if (loja === "boticario" || loja === "natura") {
+    try {
+      const u = new URL(urlStr);
+      let host = u.hostname.toLowerCase();
+      let caminho = u.pathname.toLowerCase();
+      if (/^minhaloja\.(grupoboticario|eudora)\.com\.br$/.test(host)) caminho = caminho.replace(/^\/[^/]+/, "");
+      caminho = caminho.replace(/\/consultoria\/[^/]+/, "/consultoria");
+      if (/\.loja\.avon\.com\.br$/.test(host)) host = "loja.avon.com.br";
+      const digest = crypto.createHash("sha1").update(`${host}${caminho.replace(/\/+$/, "")}`).digest("hex").slice(0, 12);
+      return `${loja}:${digest}`;
+    } catch { /* cai no fallback */ }
+  }
+
   // Fallback por URL limpa (sem query) ou titulo normalizado
   try {
     const u = new URL(urlStr);
@@ -491,17 +516,21 @@ export type LinkModeloBoticario =
   | { tipo: "params"; pares: Array<[string, string]> }
   | { tipo: "awin"; mid: string; aff: string }
   /** "Minha loja": a comissao vai para a loja do caminho (minhaloja.../<loja>/produto/<id>). */
-  | { tipo: "minhaloja"; loja: string };
+  | { tipo: "minhaloja"; loja: string; host: string };
 
-/** A loja do afiliado num link minhaloja.grupoboticario.com.br/<loja>/..., ou null. */
-export function lojaMinhaLojaBoticario(urlStr: string | null | undefined): string | null {
+/** Hosts "Minha Loja Digital" do Grupo Boticario: a loja e o 1o pedaco do caminho. */
+const HOSTS_MINHALOJA_BOTICARIO = ["minhaloja.grupoboticario.com.br", "minhaloja.eudora.com.br"];
+
+/** A loja do afiliado num link minhaloja (Grupo Boticario ou Eudora), ou null. */
+export function lojaMinhaLojaBoticario(urlStr: string | null | undefined): { loja: string; host: string } | null {
   try {
     const u = new URL(/^https?:\/\//i.test((urlStr || "").trim()) ? (urlStr || "").trim() : `https://${(urlStr || "").trim()}`);
-    if (!/^minhaloja\.grupoboticario\.com\.br$/i.test(u.hostname)) return null;
+    const host = u.hostname.toLowerCase();
+    if (!HOSTS_MINHALOJA_BOTICARIO.includes(host)) return null;
     const loja = decodeURIComponent(u.pathname.split("/").filter(Boolean)[0] || "").trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9._-]{1,59}$/.test(loja)) return null;
+    if (!/^[a-z0-9_-][a-z0-9._-]{1,59}$/.test(loja)) return null;
     if (["produto", "produtos", "categoria", "categorias", "busca", "login", "carrinho", "checkout"].includes(loja)) return null;
-    return loja;
+    return { loja, host };
   } catch {
     return null;
   }
@@ -531,7 +560,7 @@ export function lerLinkModeloBoticario(valor?: string | null): LinkModeloBoticar
     }
     // "Minha loja" nao tem parametro de tag: a loja e o primeiro pedaco do caminho.
     const minhaLoja = lojaMinhaLojaBoticario(limpa);
-    if (minhaLoja) return { tipo: "minhaloja", loja: minhaLoja };
+    if (minhaLoja) return { tipo: "minhaloja", loja: minhaLoja.loja, host: minhaLoja.host };
     paresBrutos = Array.from(u.searchParams.entries());
   } else if (limpa.includes("=")) {
     paresBrutos = Array.from(new URLSearchParams(limpa.replace(/^\?/, "")).entries());
@@ -560,7 +589,7 @@ export function normalizarLinkModeloBoticario(valor?: string | null): string {
     return `https://www.awin1.com/cread.php?awinmid=${encodeURIComponent(m.mid)}&awinaffid=${encodeURIComponent(m.aff)}`;
   }
   if (m.tipo === "minhaloja") {
-    return `https://minhaloja.grupoboticario.com.br/${encodeURIComponent(m.loja)}`;
+    return `https://${m.host}/${encodeURIComponent(m.loja)}`;
   }
   return "";
 }
@@ -570,7 +599,62 @@ export function erroLinkModeloBoticario(valor?: string | null, portal = "portal"
   const bruto = (valor || "").trim();
   if (!bruto || !tagValida(bruto)) return null;
   if (lerLinkModeloBoticario(bruto).tipo !== "invalido") return null;
-  return `Não consegui aprender a sua tag desse link (${portal}). Cole um link que o portal gerou para você já com a sua tag (vale também o da sua loja: minhaloja.grupoboticario.com.br/sua-loja/produto/...), ou o trecho param=valor (ex.: utm_source=sua_tag).`;
+  return `Não consegui aprender a sua tag desse link (${portal}). Cole um link que o portal gerou para você já com a sua tag (vale também o da sua loja: minhaloja.grupoboticario.com.br/sua-loja/produto/... ou minhaloja.eudora.com.br/sua-loja/produto/...), ou o trecho param=valor (ex.: utm_source=sua_tag).`;
+}
+
+/**
+ * Natura/Avon: uma consultoria so, tres formatos de link com o nome dela:
+ *  - Minha Loja (atual, vende Natura e Avon): minhaloja.natura.com/consultoria/<nome>/...
+ *  - Espaco Digital (legado): natura.com.br/consultoria/<nome>/...
+ *  - Avon Conecta (legado): <nome>.loja.avon.com.br/...
+ * O modelo aprendido e o nome da consultoria; converter e trocar o nome no link que chegou.
+ */
+export type LinkModeloNatura =
+  | { tipo: "vazio" }
+  | { tipo: "invalido" }
+  | { tipo: "consultoria"; nome: string };
+
+/** O nome da consultoria num link Natura/Avon, ou null. */
+export function nomeConsultoriaNaturaAvon(urlStr: string | null | undefined): string | null {
+  try {
+    const u = new URL(/^https?:\/\//i.test((urlStr || "").trim()) ? (urlStr || "").trim() : `https://${(urlStr || "").trim()}`);
+    const host = u.hostname.toLowerCase();
+    const avon = host.match(/^([a-z0-9][a-z0-9-]{1,59})\.loja\.avon\.com\.br$/);
+    if (avon) return avon[1];
+    if (/^(www\.)?minhaloja\.natura\.com$/.test(host) || /^(www\.)?natura\.com\.br$/.test(host)) {
+      const partes = u.pathname.split("/").filter(Boolean);
+      if (partes[0]?.toLowerCase() === "consultoria" && partes[1]) {
+        const nome = decodeURIComponent(partes[1]).trim().toLowerCase();
+        if (/^[a-z0-9][a-z0-9._-]{1,59}$/.test(nome)) return nome;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function lerLinkModeloNatura(valor?: string | null): LinkModeloNatura {
+  const limpa = tagValida(valor);
+  if (!limpa) return { tipo: "vazio" };
+  const nome = nomeConsultoriaNaturaAvon(limpa);
+  if (nome) return { tipo: "consultoria", nome };
+  // So o nome da consultoria tambem serve (ex.: melinaebielachadinhos)
+  if (/^[a-z0-9][a-z0-9._-]{1,59}$/i.test(limpa)) return { tipo: "consultoria", nome: limpa.toLowerCase() };
+  return { tipo: "invalido" };
+}
+
+/** Forma guardada no banco: o link da Minha Loja dela. */
+export function normalizarLinkModeloNatura(valor?: string | null): string {
+  const m = lerLinkModeloNatura(valor);
+  return m.tipo === "consultoria" ? `https://minhaloja.natura.com/consultoria/${encodeURIComponent(m.nome)}` : "";
+}
+
+export function erroLinkModeloNatura(valor?: string | null): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto)) return null;
+  if (lerLinkModeloNatura(bruto).tipo !== "invalido") return null;
+  return "Não consegui aprender a sua consultoria desse link (Natura/Avon). Cole o link da sua loja (minhaloja.natura.com/consultoria/seu-nome, natura.com.br/consultoria/seu-nome ou seu-nome.loja.avon.com.br), ou só o nome da consultoria.";
 }
 
 type MarcaComBoticario = Partial<Record<string, string>>;
@@ -594,6 +678,7 @@ export function converterLinkAfiliado(
     Marca,
     | "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id" | "awin_id"
     | "boticario_oboticario" | "boticario_eudora" | "boticario_qdb" | "boticario_belezanaweb" | "boticario_vult" | "boticario_oui" | "boticario_truss"
+    | "natura_avon_loja"
   >
 ): { urlAfiliado: string; loja: LojaDetectada; convertido: boolean } {
   const loja = detectarLoja(urlExpandida);
@@ -694,9 +779,10 @@ export function converterLinkAfiliado(
       const portal = portalBoticario(urlExpandida);
       const modelo = portal ? lerLinkModeloBoticario(valorModeloBoticario(marca, portal)) : ({ tipo: "vazio" } as LinkModeloBoticario);
       // Link "minha loja" de outra pessoa: troca a loja do caminho pela sua (o produto e o mesmo).
-      if (lojaMinhaLojaBoticario(urlExpandida)) {
+      const minhaLojaLink = lojaMinhaLojaBoticario(urlExpandida);
+      if (minhaLojaLink) {
         const meu = [modelo, ...PORTAIS_BOTICARIO.map((p) => lerLinkModeloBoticario(valorModeloBoticario(marca, p)))]
-          .find((m) => m.tipo === "minhaloja");
+          .find((m) => m.tipo === "minhaloja" && m.host === minhaLojaLink.host);
         if (!meu || meu.tipo !== "minhaloja") return { urlAfiliado: u.toString(), loja, convertido: false };
         const partes = u.pathname.split("/").filter(Boolean);
         partes[0] = meu.loja;
@@ -721,6 +807,25 @@ export function converterLinkAfiliado(
         };
       }
       for (const [k, v] of modelo.pares) u.searchParams.set(k, v);
+      return { urlAfiliado: u.toString(), loja, convertido: true };
+    }
+
+    // Natura/Avon: troca o nome da consultoria do link pelo seu (Minha Loja, Espaco Digital
+    // ou Avon Conecta). Pagina de produto sem consultoria nao vira link da sua loja: o
+    // cadastro do produto e outro, entao nao converte e o disparo bloqueia.
+    if (loja === "natura") {
+      const modelo = lerLinkModeloNatura(marca.natura_avon_loja);
+      if (modelo.tipo !== "consultoria" || !nomeConsultoriaNaturaAvon(urlExpandida)) {
+        return { urlAfiliado: u.toString(), loja, convertido: false };
+      }
+      if (/\.loja\.avon\.com\.br$/i.test(u.hostname)) {
+        u.hostname = `${modelo.nome}.loja.avon.com.br`;
+      } else {
+        const partes = u.pathname.split("/").filter(Boolean);
+        partes[1] = modelo.nome;
+        u.pathname = `/${partes.join("/")}`;
+      }
+      u.search = "";
       return { urlAfiliado: u.toString(), loja, convertido: true };
     }
 
@@ -768,6 +873,7 @@ export function linkComTagDoUsuario(
     Marca,
     | "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"
     | "boticario_oboticario" | "boticario_eudora" | "boticario_qdb" | "boticario_belezanaweb" | "boticario_vult" | "boticario_oui" | "boticario_truss"
+    | "natura_avon_loja"
   > | null | undefined,
   opcoes: { shopeeApiAtiva: boolean; urlOriginal?: string | null }
 ): boolean {
@@ -820,8 +926,15 @@ export function linkComTagDoUsuario(
       if (!/(^|\.)awin1\.com$/i.test(u.hostname) || u.searchParams.get("awinaffid") !== modelo.aff) return false;
       return portalBoticario(u.searchParams.get("ued") || "") === portal;
     }
-    if (modelo.tipo === "minhaloja") return lojaMinhaLojaBoticario(url) === modelo.loja;
+    if (modelo.tipo === "minhaloja") {
+      const minha = lojaMinhaLojaBoticario(url);
+      return Boolean(minha) && minha!.loja === modelo.loja && minha!.host === modelo.host;
+    }
     return false;
+  }
+  if (loja === "natura") {
+    const modelo = lerLinkModeloNatura(marca.natura_avon_loja);
+    return modelo.tipo === "consultoria" && nomeConsultoriaNaturaAvon(url) === modelo.nome;
   }
   return false;
 }

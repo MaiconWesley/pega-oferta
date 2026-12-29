@@ -85,7 +85,7 @@ export function extrairUrls(texto: string): string[] {
   }
   // Grupo de WhatsApp costuma mandar o link sem "https://" (ex.: amzn.to/xyz, link.amazon/abc, meli.la/abc)
   const semEsquema =
-    /(?:^|[\s(*_~])((?:[a-z0-9-]+\.)*(?:amzn\.[a-z]{2,3}|a\.co|[a-z0-9-]+\.amazon|amazon\.com(?:\.br)?|meli\.la|mercadoli[vb]re\.com(?:\.br)?|shopee\.com\.br|shope\.ee|shp\.ee|aliexpress\.com|boticario\.com\.br|oboticario\.com\.br|eudora\.com\.br|quemdisseberenice\.com\.br|qdb\.com\.br|belezanaweb\.com\.br|vult\.com\.br|ouiparis\.com|trussprofessional\.com\.br|bit\.ly|tinyurl\.com|cutt\.ly|tidd\.ly)\/[^\s<>()]+)/gi;
+    /(?:^|[\s(*_~])((?:[a-z0-9-]+\.)*(?:amzn\.[a-z]{2,3}|a\.co|[a-z0-9-]+\.amazon|amazon\.com(?:\.br)?|meli\.la|mercadoli[vb]re\.com(?:\.br)?|shopee\.com\.br|shope\.ee|shp\.ee|aliexpress\.com|boticario\.com\.br|oboticario\.com\.br|eudora\.com\.br|quemdisseberenice\.com\.br|qdb\.com\.br|belezanaweb\.com\.br|vult\.com\.br|ouiparis\.com|trussprofessional\.com\.br|grupoboticario\.com\.br|natura\.com\.br|natura\.com|avon\.com\.br|bit\.ly|tinyurl\.com|cutt\.ly|tidd\.ly)\/[^\s<>()]+)/gi;
   for (const m of texto.matchAll(semEsquema)) {
     if (/https?:\/\/$/i.test(texto.slice(0, (m.index ?? 0) + m[0].indexOf(m[1])))) continue;
     achados.push({ pos: m.index ?? 0, url: `https://${limparFimDoLink(m[1])}` });

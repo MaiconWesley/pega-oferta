@@ -24,6 +24,7 @@ export const LOJAS: Record<string, string> = {
   aliexpress: "AliExpress",
   awin: "Awin",
   boticario: "Grupo Boticário",
+  natura: "Natura / Avon",
 };
 export const nomeLoja = (id: string) => LOJAS[id] || "Outra loja";
 
