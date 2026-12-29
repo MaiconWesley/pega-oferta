@@ -1,4 +1,4 @@
-FROM node:22-alpine AS base
+FROM node:22-slim AS base
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
@@ -7,7 +7,7 @@ RUN npm install --no-audit --no-fund
 # Servico do WhatsApp (Baileys): sem ele o painel fica sem WhatsApp no container.
 # Instala antes do COPY . . (o .dockerignore barra node_modules do contexto, entao nao apaga).
 COPY servicos/whatsapp/package.json servicos/whatsapp/package-lock.json* ./servicos/whatsapp/
-RUN cd servicos/whatsapp && npm install --no-audit --no-fund
+RUN cd servicos/whatsapp && npm install --no-audit --no-fund --fetch-retries=5
 
 COPY . .
 RUN npm run build
