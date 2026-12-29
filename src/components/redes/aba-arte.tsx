@@ -66,6 +66,7 @@ export function AbaArte({
   const [previa, setPrevia] = useState("");
   const [gerando, setGerando] = useState(false);
   const [barras, setBarras] = useState(true);
+  const [previaFormato, setPreviaFormato] = useState<"story" | "post">(modelo.formato === "post" ? "post" : "story");
   const urlAtual = useRef("");
   const exemplo = estado.exemplos[indice];
   const salvo = JSON.stringify(modelo) === JSON.stringify(estado.modelo);
@@ -84,7 +85,7 @@ export function AbaArte({
         const r = await fetch("/api/buffer/previa", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ modelo, oferta_id: exemplo?.id }),
+          body: JSON.stringify({ modelo, oferta_id: exemplo?.id, formato: previaFormato }),
         });
         if (!r.ok) return;
         const url = URL.createObjectURL(await r.blob());
@@ -96,7 +97,7 @@ export function AbaArte({
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [modelo, exemplo?.id]);
+  }, [modelo, exemplo?.id, previaFormato]);
 
   function escolherLogo(arquivo: File | undefined) {
     if (!arquivo) return;
@@ -140,6 +141,15 @@ export function AbaArte({
                 <Miniatura layout={id} cor={modelo.cor} escuro={modelo.tema === "escuro"} />
               </span>
               {nome}
+            </button>
+          ))}
+        </div>
+        <p className="dica" style={{ marginTop: 4 }}>Onde sai no Instagram</p>
+        <div role="radiogroup" aria-label="Formato no Instagram" className="troca">
+          {([["story", "Só story"], ["post", "Só post comum"], ["ambos", "Story + post"]] as const).map(([id, rotulo]) => (
+            <button key={id} type="button" role="radio" aria-checked={modelo.formato === id}
+              onClick={() => { mudar("formato", id); if (id !== "ambos") setPreviaFormato(id); }}>
+              {rotulo}
             </button>
           ))}
         </div>
@@ -193,18 +203,18 @@ export function AbaArte({
       {/* CELULAR */}
       <div className="arte-celular">
         <div className="mx-auto w-full max-w-[250px]">
-          <div className="relative aspect-[9/19.5] overflow-hidden rounded-[40px] bg-[#0f0f0f] p-[9px] shadow-[0_30px_60px_-24px_rgba(0,0,0,0.55)]">
+          <div className={`relative overflow-hidden rounded-[40px] bg-[#0f0f0f] p-[9px] shadow-[0_30px_60px_-24px_rgba(0,0,0,0.55)] ${previaFormato === "post" ? "aspect-[4/5]" : "aspect-[9/19.5]"}`}>
             <div className="relative h-full w-full overflow-hidden rounded-[32px] bg-[#1c1917]">
               {previa ? (
                 <img
                   src={previa}
-                  alt="Prévia do story"
+                  alt={previaFormato === "post" ? "Prévia do post" : "Prévia do story"}
                   className={`absolute inset-x-0 top-1/2 w-full -translate-y-1/2 transition-opacity duration-300 ${gerando ? "opacity-70" : "opacity-100"}`}
                 />
               ) : (
                 <span className="grid h-full place-items-center text-[13px] text-white/60">Gerando prévia...</span>
               )}
-              {barras && previa && (
+              {previaFormato === "story" && barras && previa && (
                 <>
                   <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/40 to-transparent px-3.5 pb-8 pt-9">
                     <div className="flex gap-1">
@@ -231,6 +241,11 @@ export function AbaArte({
             </div>
           </div>
 
+          <div role="radiogroup" aria-label="Prévia" className="troca" style={{ marginTop: 12 }}>
+            {([["story", "Prévia story"], ["post", "Prévia post"]] as const).map(([id, rotulo]) => (
+              <button key={id} type="button" role="radio" aria-checked={previaFormato === id} onClick={() => setPreviaFormato(id)}>{rotulo}</button>
+            ))}
+          </div>
           <TrocarExemplo exemplos={estado.exemplos} indice={indice} trocar={setIndice} />
           <label className="mt-4 flex cursor-pointer items-center justify-center gap-2.5 text-[15px]">
             <input type="checkbox" checked={barras} onChange={(e) => setBarras(e.target.checked)} className="h-5 w-5 accent-[#c2410c]" />
@@ -244,7 +259,7 @@ export function AbaArte({
           <button type="button" className="fn-bot" onClick={() => setModelo(estado.modelo)}>
             Desfazer
           </button>
-          <button type="button" className="fn-bot is-forte" disabled={!!ocupado} onClick={() => acao("salvar_modelo", { modelo }, "Salvo. Os próximos stories saem assim.")}>
+          <button type="button" className="fn-bot is-forte" disabled={!!ocupado} onClick={() => acao("salvar_modelo", { modelo }, "Salvo. Os próximos posts/stories saem assim.")}>
             {ocupado === "salvar_modelo" ? "Salvando" : "Salvar arte"}
           </button>
         </div>

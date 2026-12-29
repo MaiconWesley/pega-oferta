@@ -13,6 +13,9 @@ import { fetchSeguro } from "./rede-segura";
 export type PosicaoLogo = "esquerda" | "centro" | "direita";
 /** Cartao: foto num cartao branco. Vitrine: foto grande e faixa colorida com o preco. Etiqueta: preco numa etiqueta inclinada. */
 export type LayoutArte = "cartao" | "vitrine" | "etiqueta";
+/** Onde a arte do Instagram sai: story, post comum do feed, ou os dois. */
+export type FormatoInstagram = "story" | "post" | "ambos";
+export type FormatoArte = "story" | "post";
 export const LAYOUTS_ARTE: LayoutArte[] = ["cartao", "vitrine", "etiqueta"];
 
 export interface ModeloArte {
@@ -29,6 +32,7 @@ export interface ModeloArte {
   arroba: string;
   chamada: string;
   subchamada: string;
+  formato: FormatoInstagram;
 }
 
 export const MODELO_PADRAO: ModeloArte = {
@@ -41,6 +45,7 @@ export const MODELO_PADRAO: ModeloArte = {
   arroba: "",
   chamada: "ENTRE NO NOSSO GRUPO",
   subchamada: "link na bio",
+  formato: "story",
 };
 
 const CHAVE = "arte_story_modelo";
@@ -73,6 +78,7 @@ export function validarModelo(bruto: unknown): { modelo: ModeloArte } | { erro: 
       arroba: arroba ? `@${arroba}` : "",
       chamada: texto(b.chamada, MODELO_PADRAO.chamada, 28) || MODELO_PADRAO.chamada,
       subchamada: texto(b.subchamada, MODELO_PADRAO.subchamada, 40),
+      formato: b.formato === "post" || b.formato === "ambos" ? b.formato : "story",
     },
   };
 }
@@ -161,8 +167,12 @@ async function logoPronto(logo: string, altura: number): Promise<string> {
 
 type DadosArte = Pick<Oferta, "titulo" | "loja" | "preco" | "preco_antigo" | "desconto_pct" | "cupom" | "imagem_url">;
 
-/** Gera a arte do story em JPEG, pronta para o Instagram. */
-export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = lerModeloArte()): Promise<Buffer> {
+/** Gera a arte em JPEG: story 1080x1920 ou post comum 1080x1350 (4:5 do feed). */
+export async function gerarArte(oferta: DadosArte, modelo: ModeloArte = lerModeloArte(), formato: FormatoArte = "story"): Promise<Buffer> {
+  const post = formato === "post";
+  const altura = post ? 1350 : 1920;
+  const padTopo = post ? 56 : 250;
+  const padBase = post ? 56 : 260;
   const escuro = modelo.tema === "escuro";
   const cor = {
     fundo: escuro ? "#141210" : "#f7f5f0",
@@ -184,14 +194,14 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
     <div
       style={{
         width: 1080,
-        height: 1920,
+        height: altura,
         display: "flex",
         flexDirection: "column",
         background: cor.fundo,
         color: cor.texto,
         fontFamily: "Plex",
         // O Instagram cobre ~250px no topo (barra e perfil) e embaixo (campo de mensagem)
-        padding: "250px 72px 260px",
+        padding: `${padTopo}px 72px ${padBase}px`,
       }}
     >
       {logo ? (
@@ -302,8 +312,8 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
 
   // VITRINE: foto grande no branco, faixa na cor do modelo com titulo, preco e a chamada
   const vitrine = (
-    <div style={{ width: 1080, height: 1920, display: "flex", flexDirection: "column", background: "#ffffff", fontFamily: "Plex" }}>
-      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, padding: "250px 72px 40px", minHeight: 600 }}>
+    <div style={{ width: 1080, height: altura, display: "flex", flexDirection: "column", background: "#ffffff", fontFamily: "Plex" }}>
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, padding: `${padTopo}px 72px 32px`, minHeight: post ? 420 : 600 }}>
         {logoTopo}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0, color: "#57524b" }}>
           <div style={{ fontSize: 36, letterSpacing: 2 }}>{topo}</div>
@@ -320,7 +330,7 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
           flexShrink: 0,
           background: escuro ? "#141210" : modelo.cor,
           color: "#ffffff",
-          padding: "56px 72px 260px",
+          padding: `44px 72px ${padBase}px`,
           borderTopLeftRadius: 56,
           borderTopRightRadius: 56,
         }}
@@ -357,14 +367,14 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
     <div
       style={{
         width: 1080,
-        height: 1920,
+        height: altura,
         display: "flex",
         flexDirection: "column",
         alignItems: "stretch",
         background: cor.fundo,
         color: cor.texto,
         fontFamily: "Plex",
-        padding: "250px 72px 260px",
+        padding: `${padTopo}px 72px ${padBase}px`,
       }}
     >
       {logoTopo}
@@ -372,14 +382,14 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
       <div style={{ display: "flex", justifyContent: "center", marginTop: 36, flexShrink: 0 }}>
         <div
           style={{
-            width: 640,
-            height: 640,
-            borderRadius: 320,
+            width: post ? 460 : 640,
+            height: post ? 460 : 640,
+            borderRadius: post ? 230 : 320,
             background: "#ffffff",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 90,
+            padding: post ? 64 : 90,
             overflow: "hidden",
             border: `12px solid ${modelo.cor}`,
           }}
@@ -428,7 +438,7 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
   const png = Buffer.from(
     await new ImageResponse(arte, {
       width: 1080,
-      height: 1920,
+      height: altura,
       fonts: [
         { name: "Plex", data: r, weight: 400 },
         { name: "Plex", data: b, weight: 700 },
@@ -437,4 +447,9 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
   );
   // O Instagram so aceita JPEG
   return sharp(png).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+}
+
+/** Compatibilidade: arte do story. */
+export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = lerModeloArte()): Promise<Buffer> {
+  return gerarArte(oferta, modelo, "story");
 }

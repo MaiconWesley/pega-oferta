@@ -1,6 +1,6 @@
 import { lerCorpo } from "@/lib/corpo";
 import { getDb, type Oferta } from "@/lib/db";
-import { gerarArteStory, lerModeloArte, validarModelo } from "@/lib/arte-story";
+import { gerarArte, lerModeloArte, validarModelo } from "@/lib/arte-story";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ const EXEMPLO = {
 
 /** Previa da arte do story com o modelo da tela (salvo ou nao), numa oferta real da fila. */
 export async function POST(req: Request) {
-  const body = await lerCorpo<{ modelo?: unknown; oferta_id?: string }>(req, "oferta_id");
+  const body = await lerCorpo<{ modelo?: unknown; oferta_id?: string; formato?: string }>(req, "oferta_id");
   const r = body.modelo === undefined ? { modelo: lerModeloArte() } : validarModelo(body.modelo);
   if ("erro" in r) return Response.json({ erro: r.erro }, { status: 400 });
 
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   ) as Oferta | undefined;
 
   try {
-    const jpeg = await gerarArteStory(oferta || EXEMPLO, r.modelo);
+    const jpeg = await gerarArte(oferta || EXEMPLO, r.modelo, body.formato === "post" ? "post" : "story");
     return new Response(new Uint8Array(jpeg), {
       headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" },
     });

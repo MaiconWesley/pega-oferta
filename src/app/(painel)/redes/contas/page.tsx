@@ -113,8 +113,8 @@ export default function OutrasRedesPage() {
   }
 
   const comErro = estado?.contas.filter((c) => c.erro).length || 0;
-  const NOMES: Record<string, string> = { canais: "Canais", arte: "Arte do story", textos: "Textos", regras: "Regras", contas: "Contas do Buffer", teste: "Modo teste" };
-  const aberto = estado && modelo && (estado.configurado || escolhido === "regras") && NOMES[escolhido] ? escolhido : "";
+  const NOMES: Record<string, string> = { canais: "Canais", arte: "Arte do Instagram (story e post)", textos: "Textos", regras: "Regras", contas: "Contas do Buffer", teste: "Modo teste" };
+  const aberto = estado && modelo && (estado.configurado || ["arte", "textos", "regras"].includes(escolhido)) && NOMES[escolhido] ? escolhido : "";
   const porCanal = new Map(estado?.canais.map((c) => [c.id, c]));
 
   return (
@@ -138,6 +138,12 @@ export default function OutrasRedesPage() {
             <FormChave acao={acao} ocupado={ocupado} botao="Conectar Buffer" />
             <PostizSecao />
             <div className="botoes">
+              <button type="button" className="fn-bot" onClick={() => abrir("arte")}>
+                <Palette className="h-4 w-4" /> Arte do Instagram
+              </button>
+              <button type="button" className="fn-bot" onClick={() => abrir("textos")}>
+                <Type className="h-4 w-4" /> Textos
+              </button>
               <button type="button" className="fn-bot" onClick={() => abrir("regras")}>
                 <SlidersHorizontal className="h-4 w-4" /> Regras
               </button>
@@ -170,7 +176,7 @@ export default function OutrasRedesPage() {
             </ul>
             <div className="tela-topo">
               <button type="button" className="fn-bot" onClick={() => abrir("arte")}>
-                <Palette className="h-4 w-4" /> {JSON.stringify(modelo) === JSON.stringify(estado.modelo) ? "Arte do story" : "Arte do story, falta salvar"}
+                <Palette className="h-4 w-4" /> {JSON.stringify(modelo) === JSON.stringify(estado.modelo) ? "Arte do Instagram" : "Arte do Instagram, falta salvar"}
               </button>
               <button type="button" className="fn-bot" onClick={() => abrir("textos")}>
                 <Type className="h-4 w-4" /> Textos

@@ -16,6 +16,7 @@ export interface Modelo {
   arroba: string;
   chamada: string;
   subchamada: string;
+  formato: "story" | "post" | "ambos";
 }
 
 export interface Canal {
@@ -81,7 +82,7 @@ export type Acao = (nome: string, corpo: Record<string, unknown>, sucesso: strin
 export const REDES: Record<string, { nome: string; formato: string; fundo: string; simbolo: ReactNode }> = {
   instagram: {
     nome: "Instagram",
-    formato: "Story com a arte",
+    formato: "Story e/ou post com a arte",
     fundo: "#d62976",
     simbolo: (
       <svg viewBox="0 0 24 24" className="h-[55%] w-[55%]" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>

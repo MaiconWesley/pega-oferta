@@ -4,7 +4,7 @@
  * viram post com texto, link e foto. Cada canal do Buffer e um destino da esteira: "buffer:<id>".
  */
 import { getDb, type Oferta } from "./db";
-import { gerarArteStory } from "./arte-story";
+import { gerarArte, lerModeloArte, type FormatoArte } from "./arte-story";
 import { baixarImagemPostagem } from "./imagem-postagem";
 import { textoParaRede } from "./texto-redes";
 import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
@@ -266,13 +266,18 @@ export async function publicarOfertaNoBuffer(
     if (!(rede in REDES_BUFFER)) return { ok: false, detalhe: `O pega ainda não publica em ${rede} pelo Buffer.` };
     const conta = await contaDoCanal(canalId);
 
+    const modelo = rede === "instagram" ? lerModeloArte() : null;
+    const formatos: Array<FormatoArte | null> =
+      rede !== "instagram" ? [null] : modelo!.formato === "ambos" ? ["story", "post"] : [modelo!.formato];
+    const feitos: string[] = [];
+    for (const formato of formatos) {
     const input: Record<string, unknown> = { channelId: canalId, schedulingType: "automatic", mode: "shareNow" };
-    if (rede === "instagram") {
-      // Story: o texto nao aparece, vai so para o historico do Buffer
-      const arte = await gerarArteStory(oferta);
-      input.text = oferta.titulo.slice(0, 200);
+    if (formato) {
+      // Story: o texto nao aparece. Post comum: legenda com o texto da rede.
+      const arte = await gerarArte(oferta, modelo!, formato);
+      input.text = formato === "story" ? oferta.titulo.slice(0, 200) : textoParaRede(rede, oferta, mensagem);
       input.assets = [{ image: { id: await subirImagem(conta, arte) } }];
-      input.metadata = { instagram: { type: "story", shouldShareToFeed: false } };
+      input.metadata = { instagram: { type: formato, shouldShareToFeed: formato === "post" } };
     } else {
       input.text = textoParaRede(rede, oferta, mensagem);
       // Foto ajustada (quadrada, inteira): a URL crua a rede corta para caber no feed.
@@ -288,7 +293,9 @@ export async function publicarOfertaNoBuffer(
     const post = d.createPost?.post;
     if (!post) return { ok: false, detalhe: d.createPost?.message || "O Buffer não aceitou o post." };
     if (post.status === "error") return { ok: false, detalhe: "O Buffer aceitou, mas a rede recusou o post." };
-    return { ok: true, detalhe: `Publicado pelo Buffer (${REDES_BUFFER[rede]}).` };
+    feitos.push(formato || REDES_BUFFER[rede]);
+    }
+    return { ok: true, detalhe: `Publicado pelo Buffer (${feitos.join(" + ")}).` };
   } catch (e) {
     if (e instanceof Error && e.name === "TimeoutError") return { ok: false, detalhe: pediu ? "O Buffer demorou e não confirmou o post." : "O Buffer demorou demais para responder." };
     return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Buffer." };

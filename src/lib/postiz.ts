@@ -7,7 +7,7 @@
  */
 import { gravarChave, lerChave, type Oferta } from "./db";
 import { REDES_BUFFER } from "./buffer";
-import { gerarArteStory } from "./arte-story";
+import { gerarArte, lerModeloArte, type FormatoArte } from "./arte-story";
 import { baixarImagemPostagem } from "./imagem-postagem";
 import { textoParaRede } from "./texto-redes";
 import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
@@ -175,36 +175,36 @@ export async function publicarOfertaNoPostiz(
     const cfg = configPostiz();
     if (!cfg.chave) return { ok: false, detalhe: "Postiz nao configurado. Ligue em Redes." };
 
-    const texto = rede === "instagram" ? oferta.titulo.slice(0, 200) : textoParaRede(rede, oferta, mensagem);
-
-    let imagem: Array<{ id: string; path: string }> = [];
-    try {
-      const bytes = rede === "instagram" ? await gerarArteStory(oferta) : await bytesDaFoto(oferta.imagem_url);
-      if (bytes) imagem = [await subirImagemPostiz(bytes)];
-    } catch {
-      /* sem imagem tambem publica */
+    // Instagram: formato escolhido na Arte (story, post comum ou os dois).
+    const modelo = rede === "instagram" ? lerModeloArte() : null;
+    const formatos: Array<FormatoArte | null> =
+      rede !== "instagram" ? [null] : modelo!.formato === "ambos" ? ["story", "post"] : [modelo!.formato];
+    const feitos: string[] = [];
+    for (const formato of formatos) {
+      const texto =
+        formato === "story" ? oferta.titulo.slice(0, 200) : textoParaRede(rede, oferta, mensagem);
+      let imagem: Array<{ id: string; path: string }> = [];
+      try {
+        const bytes = formato ? await gerarArte(oferta, modelo!, formato) : await bytesDaFoto(oferta.imagem_url);
+        if (bytes) imagem = [await subirImagemPostiz(bytes)];
+      } catch {
+        /* sem imagem tambem publica */
+      }
+      const settings: Record<string, unknown> = { __type: TIPO_POSTIZ[rede] || rede };
+      if (formato) settings.post_type = formato;
+      await apiPostiz("/posts", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "now",
+          date: new Date().toISOString(),
+          shortLink: false,
+          tags: [],
+          posts: [{ integration: { id: canalId }, value: [{ content: texto, image: imagem }], settings }],
+        }),
+      });
+      feitos.push(formato === "story" ? "story" : formato === "post" ? "post" : REDES_BUFFER[rede]);
     }
-
-    const settings: Record<string, unknown> = { __type: TIPO_POSTIZ[rede] || rede };
-    if (rede === "instagram") settings.post_type = "story";
-
-    await apiPostiz("/posts", {
-      method: "POST",
-      body: JSON.stringify({
-        type: "now",
-        date: new Date().toISOString(),
-        shortLink: false,
-        tags: [],
-        posts: [
-          {
-            integration: { id: canalId },
-            value: [{ content: texto, image: imagem }],
-            settings,
-          },
-        ],
-      }),
-    });
-    return { ok: true, detalhe: `Publicado pelo Postiz (${REDES_BUFFER[rede]}).` };
+    return { ok: true, detalhe: `Publicado pelo Postiz (${feitos.join(" + ")}).` };
   } catch (e) {
     if (e instanceof Error && e.name === "TimeoutError") return { ok: false, detalhe: "O Postiz demorou e nao confirmou o post." };
     return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Postiz." };
