@@ -137,7 +137,7 @@ export function AbaRegras({ avisar }: { avisar: (texto: string, ok?: boolean) =>
   const numero = (campo: "desconto_min" | "preco_min" | "preco_max" | "limite_dia" | "nao_repetir_dias", rotulo: string, max?: number) => (
     <li>
       <span>{rotulo}</span>
-      <input type="number" inputMode="numeric" min={0} max={max} value={regras[campo] || ""} placeholder="livre" aria-label={rotulo} onChange={(e) => mudar(campo, Math.max(0, Number(e.target.value) || 0))} className="num campo" />
+      <input type="number" inputMode="numeric" min={0} max={max} value={regras[campo] || ""} placeholder="livre" aria-label={rotulo} onChange={(e) => mudar(campo, Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(0, Number(e.target.value) || 0)))} className="num campo" />
     </li>
   );
   const hora = (campo: "horario_inicio" | "horario_fim", rotulo: string) => (
@@ -173,7 +173,7 @@ export function AbaRegras({ avisar }: { avisar: (texto: string, ok?: boolean) =>
             {numero("desconto_min", "Desconto mínimo, em %", 95)}
             {numero("preco_min", "Preço mínimo, em reais")}
             {numero("preco_max", "Preço máximo, em reais")}
-            {numero("limite_dia", "Posts por dia em cada canal", 100)}
+            {numero("limite_dia", "Posts por dia em cada canal", 1000)}
             {numero("nao_repetir_dias", "Dias sem repetir o produto", 60)}
             {hora("horario_inicio", "Começa às")}
             {hora("horario_fim", "Para às")}

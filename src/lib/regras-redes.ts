@@ -66,7 +66,7 @@ export function validarRegras(bruto: unknown): { regras: RegrasRedes } | { erro:
       desconto_min: num(b.desconto_min, 0, 0, 95),
       preco_min,
       preco_max,
-      limite_dia: num(b.limite_dia, REGRAS_PADRAO.limite_dia, 0, 100),
+      limite_dia: num(b.limite_dia, REGRAS_PADRAO.limite_dia, 0, 1000),
       horario_inicio: inicio,
       horario_fim: fim,
       nao_repetir_dias: num(b.nao_repetir_dias, REGRAS_PADRAO.nao_repetir_dias, 0, 60),
