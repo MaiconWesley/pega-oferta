@@ -39,10 +39,12 @@ export interface ResultadoColeta {
   bloqueou?: boolean;
 }
 
-/** Resposta que nao deu certo, dita para a pessoa. */
-function falhou(res: ResultadoColeta, site: string, http: number): ResultadoColeta {
+/** Resposta que nao deu certo, dita para a pessoa. `etapa` diz onde barrou (pagina x link da oferta). */
+function falhou(res: ResultadoColeta, site: string, http: number, etapa = ""): ResultadoColeta {
   res.bloqueou = http === 403 || http === 429;
-  res.erro = res.bloqueou ? `${site} barrou a leitura (erro ${http}).` : `${site} respondeu com erro ${http}.`;
+  res.erro = res.bloqueou
+    ? `${site} barrou a leitura${etapa ? ` ${etapa}` : ""} (erro ${http}).`
+    : `${site} respondeu com erro ${http}${etapa ? ` ${etapa}` : ""}.`;
   return res;
 }
 
@@ -226,6 +228,44 @@ interface PromobitCoupon {
 /** O painel diz quem e. O Promobit barrava (403) quando ele se passava por Chrome. */
 const QUEM_SOU = "Mozilla/5.0 (compatible; pega-oferta)";
 
+/**
+ * Sessao do Promobit: a pagina entrega cookies e o clique no link da oferta
+ * (/Redirect/to/<id>/) vai com esses cookies e com o Referer da pagina onde a
+ * oferta estava. Sem isso o Redirect responde 403 mesmo com a pagina abrindo:
+ * era o que acontecia aqui (cada fetch saia "frio", sem cookie nenhum).
+ * Guardamos so nome=valor dos cookies que o proprio Promobit mandou, na memoria.
+ */
+const cookiesPromobit = new Map<string, string>();
+
+function guardarCookiesPromobit(res: Response) {
+  const crus =
+    typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [res.headers.get("set-cookie") || ""].filter(Boolean);
+  for (const cru of crus) {
+    const par = cru.split(";")[0]?.trim();
+    const igual = par?.indexOf("=") ?? -1;
+    if (!par || igual <= 0) continue;
+    const nome = par.slice(0, igual).trim();
+    const valor = par.slice(igual + 1).trim();
+    if (valor) cookiesPromobit.set(nome, valor);
+    else cookiesPromobit.delete(nome);
+  }
+}
+
+function cabecalhosPromobit(referer?: string): Record<string, string> {
+  const h: Record<string, string> = {
+    "User-Agent": QUEM_SOU,
+    Accept: "text/html,application/xhtml+xml",
+    "Accept-Language": "pt-BR,pt;q=0.9",
+  };
+  if (cookiesPromobit.size) {
+    h.Cookie = [...cookiesPromobit].map(([n, v]) => `${n}=${v}`).join("; ");
+  }
+  if (referer) h.Referer = referer;
+  return h;
+}
+
 function hostDe(url: string): string {
   try {
     return new URL(url).hostname.toLowerCase();
@@ -242,9 +282,9 @@ async function seguirAteALoja(url: string): Promise<string> {
 
 // O Promobit bloqueia (HTTP 429) quem abre muitos links seguidos: uma consulta por vez,
 // com pausa curta. Se ele bloquear, a coleta para e o site descansa (ver coleta.ts).
-const PAUSA_ENTRE_LINKS_MS = 3000;
-/** Links abertos por leitura. O que sobrar entra na proxima. */
-const LINKS_POR_LEITURA = 8;
+const PAUSA_ENTRE_LINKS_MS = 8000;
+/** Links abertos por leitura. Poucos de proposito: rajada de cliques e o que faz o site barrar. O resto entra na proxima. */
+const LINKS_POR_LEITURA = 3;
 let filaLinksPromobit: Promise<unknown> = Promise.resolve();
 
 const PROMOBIT_BLOQUEADO = "bloqueado" as const;
@@ -258,19 +298,24 @@ const promobitSemLinkDeLoja = new Set<number>();
  * descansar) e o destino sumia. Aqui o 3xx e lido na mao: Location fora do Promobit e o
  * destino; pagina intermediaria (200) e lida pelos formatos que ela ja teve.
  */
-async function destinoDaOfertaPromobit(offerId: number): Promise<string | null | typeof PROMOBIT_BLOQUEADO> {
+async function destinoDaOfertaPromobit(
+  offerId: number,
+  paginaDaFonte = "https://www.promobit.com.br/"
+): Promise<string | null | typeof PROMOBIT_BLOQUEADO> {
   const vez = filaLinksPromobit.then(async () => {
     try {
-      let atual = `https://www.promobit.com.br/Redirect/to/${offerId}/`;
+      // Mesmo formato do clique no site: pr_session_url diz de que pagina a oferta saiu.
+      let atual = `https://www.promobit.com.br/Redirect/to/${offerId}/?pr_session_url=${encodeURIComponent(paginaDaFonte)}`;
       for (let pulo = 0; pulo <= 3; pulo++) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 8000);
         const res = await fetchSeguro(atual, {
           signal: controller.signal,
           redirect: "manual",
-          headers: { "User-Agent": QUEM_SOU, "Accept-Language": "pt-BR,pt;q=0.9" },
+          headers: cabecalhosPromobit(paginaDaFonte),
         });
         clearTimeout(timer);
+        guardarCookiesPromobit(res);
         if (res.status === 429 || res.status === 403) {
           await res.body?.cancel().catch(() => {});
           return PROMOBIT_BLOQUEADO;
@@ -436,17 +481,15 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
-    const response = await fetchSeguro(fonte.url || "https://www.promobit.com.br/", {
+    const paginaDaFonte = fonte.url || "https://www.promobit.com.br/";
+    const response = await fetchSeguro(paginaDaFonte, {
       signal: controller.signal,
-      headers: {
-        "User-Agent": QUEM_SOU,
-        Accept: "text/html,application/xhtml+xml",
-        "Accept-Language": "pt-BR,pt;q=0.9",
-      },
+      headers: cabecalhosPromobit(),
     });
     clearTimeout(timer);
+    guardarCookiesPromobit(response);
 
-    if (!response.ok) return falhou(res, "O Promobit", response.status);
+    if (!response.ok) return falhou(res, "O Promobit", response.status, "ao ler a página");
 
     const html = await response.text();
     const { ofertas: brutas, cupons: cuponsPromobit } = ofertasDoHtmlPromobit(html);
@@ -514,9 +557,9 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
         continue;
       }
       abertos++;
-      const destino = await destinoDaOfertaPromobit(o.offerId);
+      const destino = await destinoDaOfertaPromobit(o.offerId, paginaDaFonte);
       if (destino === PROMOBIT_BLOQUEADO) {
-        falhou(res, "O Promobit", 403);
+        falhou(res, "O Promobit", 403, "ao abrir o link da oferta");
         if (typeof liberarPromobit === "function") liberarPromobit();
         break;
       }

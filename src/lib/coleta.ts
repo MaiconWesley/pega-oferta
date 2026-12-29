@@ -23,8 +23,25 @@ function banco() {
     db.exec(`
       CREATE TABLE IF NOT EXISTS fontes_vez (fonte_id TEXT PRIMARY KEY, proxima_em TEXT NOT NULL DEFAULT '', erro TEXT NOT NULL DEFAULT '', falhas INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS fontes_sites (site TEXT PRIMARY KEY, erro TEXT NOT NULL, bloqueou INTEGER NOT NULL, falhas INTEGER NOT NULL, ate TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS fontes_sites_ultima (site TEXT PRIMARY KEY, ultima_em TEXT NOT NULL);
       CREATE TRIGGER IF NOT EXISTS fonte_apagada_sai_da_vez AFTER DELETE ON fontes BEGIN DELETE FROM fontes_vez WHERE fonte_id = OLD.id; END;
     `);
+    // Promobit com sessao (cookies + Referer) e ritmo menor: o descanso antigo
+    // era do jeito velho de ler, entao ele sai uma vez para tentar do jeito novo.
+    if (!db.prepare("SELECT 1 FROM configuracoes WHERE chave = 'promobit_sessao_v1'").get()) {
+      // Espera a folga antes da primeira leitura do jeito novo: se o bloqueio
+      // era por ritmo, ler na hora so renovava o descanso de 1h.
+      const volta = new Date(Date.now() + folgaNoSiteMs("promobit.com.br")).toISOString();
+      db.prepare("DELETE FROM fontes_sites WHERE site = 'promobit.com.br'").run();
+      db.prepare(
+        "INSERT INTO fontes_sites_ultima (site, ultima_em) VALUES ('promobit.com.br', ?) ON CONFLICT(site) DO UPDATE SET ultima_em = excluded.ultima_em"
+      ).run(new Date().toISOString());
+      db.prepare(
+        `UPDATE fontes_vez SET proxima_em = ?, erro = '', falhas = 0
+          WHERE fonte_id IN (SELECT id FROM fontes WHERE url LIKE '%promobit.com.br%')`
+      ).run(volta);
+      db.prepare("INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES ('promobit_sessao_v1', 'true')").run();
+    }
     pronta = db;
   }
   return db;
@@ -47,6 +64,15 @@ async function coletarUma(f: Fonte): Promise<ResultadoColeta> {
   } finally {
     abrindo.delete(site);
     ultimaNoSite.set(site, Date.now());
+    // A folga entre paginas do mesmo site sobrevive a redeploy: sem isso, cada
+    // subida nova lia o Promobit de novo na hora e ele barrava (403).
+    try {
+      db.prepare(
+        "INSERT INTO fontes_sites_ultima (site, ultima_em) VALUES (?, ?) ON CONFLICT(site) DO UPDATE SET ultima_em = excluded.ultima_em"
+      ).run(site, new Date().toISOString());
+    } catch {
+      /* banco ainda subindo: a memoria segura esta volta */
+    }
   }
   const daqui = (ms: number) => new Date(Date.now() + ms).toISOString();
   const vez = (proxima: string, erro: string, falhas: number) =>
@@ -88,6 +114,10 @@ export async function rodadaDaColeta(): Promise<ResultadoColeta[]> {
     .prepare("SELECT f.*, COALESCE(v.proxima_em, '') AS proxima_em FROM fontes f LEFT JOIN fontes_vez v ON v.fonte_id = f.id WHERE f.tipo IN ('rss','csv') AND f.ativa = 1")
     .all() as unknown as Array<Fonte & { proxima_em: string }>;
   const descansa = new Map(sitesParados().map((s) => [s.site, Date.parse(s.ate)]));
+  for (const u of banco().prepare("SELECT site, ultima_em FROM fontes_sites_ultima").all() as Array<{ site: string; ultima_em: string }>) {
+    const em = Date.parse(u.ultima_em);
+    if (!Number.isNaN(em)) ultimaNoSite.set(u.site, Math.max(ultimaNoSite.get(u.site) || 0, em));
+  }
   for (const [site, em] of ultimaNoSite) descansa.set(site, Math.max(descansa.get(site) || 0, em + folgaNoSiteMs(site)));
   for (const site of abrindo) descansa.set(site, Infinity);
   return Promise.all(escolherDaVez(fontes, descansa).map(coletarUma));
@@ -117,6 +147,9 @@ export function diagnosticoDasFontes(): Record<string, DiagnosticoFonte> {
     (db.prepare("SELECT fonte_id, erro, proxima_em FROM fontes_vez").all() as Array<{ fonte_id: string; erro: string; proxima_em: string }>).map((v) => [v.fonte_id, v])
   );
   const parados = new Map(sitesParados().map((s) => [s.site, s]));
+  const ultimas = new Map(
+    (db.prepare("SELECT site, ultima_em FROM fontes_sites_ultima").all() as Array<{ site: string; ultima_em: string }>).map((u) => [u.site, Date.parse(u.ultima_em)])
+  );
   const terceiros = fontesTerceirosLiberadas();
   const out: Record<string, DiagnosticoFonte> = {};
   for (const f of fontes) {
@@ -133,7 +166,18 @@ export function diagnosticoDasFontes(): Record<string, DiagnosticoFonte> {
       motivo = `${parado.erro} O site inteiro descansa até ${new Date(parado.ate).toLocaleString("pt-BR")}.`;
     } else if (vez?.erro) { estado = "erro"; motivo = vez.erro; }
     else if (!f.ultima_coleta) estado = "nunca_coletou";
-    out[f.id] = { estado, motivo, ultima_coleta: f.ultima_coleta, proxima_em: vez?.proxima_em || parado?.ate || "" };
+    const site = siteDaFonte(f.url);
+    const liberaEm = (ultimas.get(site) || 0) + folgaNoSiteMs(site);
+    if (estado === "ligada" && site === "promobit.com.br" && liberaEm > Date.now()) {
+      estado = "descansando";
+      motivo = `Aguardando a folga do Promobit: próxima leitura às ${new Date(liberaEm).toLocaleTimeString("pt-BR")}.`;
+    }
+    out[f.id] = {
+      estado,
+      motivo,
+      ultima_coleta: f.ultima_coleta,
+      proxima_em: vez?.proxima_em || parado?.ate || (liberaEm > Date.now() ? new Date(liberaEm).toISOString() : ""),
+    };
   }
   return out;
 }
@@ -145,6 +189,26 @@ export async function testarFonte(id: string): Promise<ResultadoColeta & { diagn
   const diag = diagnosticoDasFontes()[id];
   if (diag && (diag.estado === "desligada_termos" || diag.estado === "descansando" || diag.estado === "desligada")) {
     return { fonte_id: f.id, fonte_nome: f.nome, lidas: 0, novas: 0, duplicadas: 0, filtradas: 0, erro: diag.motivo, diagnostico: diag };
+  }
+  // Testar tambem respeita a folga do site: clicar de novo e de novo era um dos
+  // jeitos de ganhar o 403. Passada a folga, o teste sai na hora.
+  const site = siteDaFonte(f.url);
+  const ultima = banco().prepare("SELECT ultima_em FROM fontes_sites_ultima WHERE site = ?").get(site) as
+    | { ultima_em: string }
+    | undefined;
+  const liberaEm = Math.max(ultima ? Date.parse(ultima.ultima_em) : 0, ultimaNoSite.get(site) || 0) + folgaNoSiteMs(site);
+  if (liberaEm > Date.now()) {
+    const motivo = `O site foi lido agora há pouco; para não ser barrado, a próxima leitura sai às ${new Date(liberaEm).toLocaleTimeString("pt-BR")}.`;
+    return {
+      fonte_id: f.id,
+      fonte_nome: f.nome,
+      lidas: 0,
+      novas: 0,
+      duplicadas: 0,
+      filtradas: 0,
+      erro: motivo,
+      diagnostico: diag ? { ...diag, estado: "descansando", motivo, proxima_em: new Date(liberaEm).toISOString() } : diag,
+    };
   }
   const r = await coletarUma(f);
   return { ...r, diagnostico: diagnosticoDasFontes()[id] };

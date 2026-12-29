@@ -4,7 +4,7 @@ const MIN = 60_000;
 /** Site de outra pessoa: menos que isso e abuso, e ele barra. */
 export const PISO_SITE_MIN = 15;
 /** Paginas do mesmo site nunca saem coladas. No Promobit cada oferta ainda abre um link: ele barra quem corre. */
-export const folgaNoSiteMs = (site: string) => (site === "promobit.com.br" ? 5 * MIN : 20_000);
+export const folgaNoSiteMs = (site: string) => (site === "promobit.com.br" ? 10 * MIN : 20_000);
 
 /** O site onde a fonte mora: o bloqueio vale para ele inteiro. */
 export function siteDaFonte(url: string): string {
