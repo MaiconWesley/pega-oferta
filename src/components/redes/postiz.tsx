@@ -24,7 +24,7 @@ interface EstadoPostiz {
 /** Postiz self-hosted (alternativa local ao Buffer): configuracao, canais e ligar/desligar na esteira. */
 export function PostizSecao() {
   const [estado, setEstado] = useState<EstadoPostiz | null>(null);
-  const [endpoint, setEndpoint] = useState("http://127.0.0.1:4007/api/public/v1");
+  const [endpoint, setEndpoint] = useState("https://postiz.mwms.com.br/api/public/v1");
   const [chave, setChave] = useState("");
   const [ocupado, setOcupado] = useState("");
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -75,11 +75,10 @@ export function PostizSecao() {
 
   return (
     <section className="mt-8">
-      <h3>Postiz local (sem Buffer)</h3>
+      <h3>Postiz (sem Buffer)</h3>
       <p className="dica mt-2 mb-5">
-        O Postiz é o gerenciador de redes open source rodando na sua máquina (servicos/postiz, http://localhost:4007).
-        Conecte suas redes dentro dele, gere a chave da API lá e cole aqui. Para o painel falar com o Postiz local,
-        o <b>PEGA_PERMITIR_ENDPOINT_LOCAL=1</b> precisa estar no .env da raiz.
+        O Postiz é o gerenciador de redes open source em https://postiz.mwms.com.br.
+        Conecte suas redes dentro dele, gere a chave da API lá (Settings → Developers) e cole aqui.
       </p>
       {aviso && (
         <p role="status" className={`dica mb-4 ${aviso.ok ? "is-ok" : "is-erro"}`}>
@@ -95,7 +94,7 @@ export function PostizSecao() {
       >
         <label>
           Endereco da API do Postiz
-          <input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder="http://127.0.0.1:4007/api/public/v1" spellCheck={false} autoCapitalize="none" autoComplete="off" className="campo" />
+          <input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder="https://postiz.mwms.com.br/api/public/v1" spellCheck={false} autoCapitalize="none" autoComplete="off" className="campo" />
         </label>
         <label>
           Chave da API do Postiz{estado?.chave ? ` (salva: ${estado.chave})` : ""}

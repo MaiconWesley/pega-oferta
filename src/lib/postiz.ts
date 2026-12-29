@@ -15,7 +15,7 @@ import { mascararSegredo } from "./segredo-interno";
 
 const CHAVE_ENDPOINT = "postiz_endpoint";
 const CHAVE_API = "postiz_chave";
-export const ENDPOINT_POSTIZ_PADRAO = "http://127.0.0.1:4007/api/public/v1";
+export const ENDPOINT_POSTIZ_PADRAO = process.env.POSTIZ_ENDPOINT || "https://postiz.mwms.com.br/api/public/v1";
 
 /** identificador da integracao no Postiz -> rede que o pega conhece (texto/limites vivem ai) */
 const REDE_DO_IDENTIFICADOR: Record<string, string> = {
@@ -55,8 +55,8 @@ export interface CanalPostiz {
 
 export function configPostiz(): { endpoint: string; chave: string } {
   return {
-    endpoint: (lerChave(CHAVE_ENDPOINT) || "").replace(/\/+$/, ""),
-    chave: decifrarSegredo(lerChave(CHAVE_API) || ""),
+    endpoint: (lerChave(CHAVE_ENDPOINT) || process.env.POSTIZ_ENDPOINT || ENDPOINT_POSTIZ_PADRAO).replace(/\/+$/, ""),
+    chave: decifrarSegredo(lerChave(CHAVE_API) || "") || process.env.POSTIZ_API_KEY || "",
   };
 }
 
