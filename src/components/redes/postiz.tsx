@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Chave } from "@/components/ui/chave";
+
+const RITMOS = [5, 10, 15, 30, 45, 60, 120, 240];
 
 interface CanalPostiz {
   id: string;
@@ -18,7 +21,17 @@ interface EstadoPostiz {
   chave: string;
   erro: string;
   canais: CanalPostiz[];
-  destinos: Array<{ canal_id: string; jid: string; nome: string; rede: string; hoje: number; erros_hoje: number }>;
+  destinos: Array<{
+    canal_id: string;
+    jid: string;
+    nome: string;
+    rede: string;
+    automatico: boolean;
+    intervalo_min: number;
+    fila: number;
+    hoje: number;
+    erros_hoje: number;
+  }>;
 }
 
 /** Postiz self-hosted (alternativa local ao Buffer): configuracao, canais e ligar/desligar na esteira. */
@@ -71,7 +84,7 @@ export function PostizSecao() {
     }
   }
 
-  const ligados = new Set(estado?.destinos.map((d) => d.canal_id) || []);
+  const destinoPorCanal = new Map(estado?.destinos.map((d) => [d.canal_id, d]) || []);
 
   return (
     <section className="mt-8">
@@ -111,22 +124,63 @@ export function PostizSecao() {
         <div className="linhas mt-6">
           <ul>
             {estado.canais.map((c) => {
-              const ligado = ligados.has(c.id);
+              const d = destinoPorCanal.get(c.id);
+              const ligado = Boolean(d);
               return (
                 <li key={c.id}>
                   <span className="min-w-0">
                     <b className="block truncate">{c.nome}</b>
                     <small className={c.bloqueado ? "text-erro" : "num"}>
-                      {c.bloqueado ? "Reconectar no Postiz" : !c.suportado ? "Rede ainda nao suportada" : ligado ? "No funil" : "Fora do funil"} · {c.identificador}
+                      {c.bloqueado
+                        ? "Reconectar no Postiz"
+                        : !c.suportado
+                          ? "Rede ainda nao suportada"
+                          : ligado
+                            ? `No funil${d!.automatico ? " · automático" : " · só quando você manda"}${d!.fila ? ` · ${d!.fila} na fila` : ""}${d!.hoje ? ` · ${d!.hoje} hoje` : ""}`
+                            : "Fora do funil"}{" "}
+                      · {c.identificador}
                     </small>
                   </span>
                   <span className="linhas-fim">
                     {ligado ? (
-                      <button type="button" className="is-perigo" disabled={!!ocupado} onClick={() => acao("desligar", { canal_id: c.id }, "Canal tirado do funil.")}>
-                        Desligar
-                      </button>
+                      <>
+                        <select
+                          aria-label={`Ritmo de ${c.nome}`}
+                          value={d!.intervalo_min}
+                          disabled={!!ocupado}
+                          onChange={(e) =>
+                            acao("ajustar", { canal_id: c.id, intervalo_envio_min: Number(e.target.value) }, `Ritmo de ${c.nome} ajustado.`)
+                          }
+                          className="campo is-lista"
+                        >
+                          {[...new Set([...RITMOS, d!.intervalo_min])].sort((a, b) => a - b).map((m) => (
+                            <option key={m} value={m}>
+                              {m < 60 || m % 60 ? `a cada ${m} min` : `a cada ${m / 60} h`}
+                            </option>
+                          ))}
+                        </select>
+                        <Chave
+                          ligada={d!.automatico}
+                          rotulo={`Envio automático em ${c.nome}`}
+                          disabled={!!ocupado}
+                          onClick={() =>
+                            acao(
+                              "ajustar",
+                              { canal_id: c.id, modo: d!.automatico ? "manual" : "auto" },
+                              d!.automatico ? `${c.nome} saiu do automático.` : `${c.nome} entrou no automático.`
+                            )
+                          }
+                        />
+                        <button type="button" className="is-perigo" disabled={!!ocupado} onClick={() => acao("desligar", { canal_id: c.id }, "Canal tirado do funil.")}>
+                          Desligar
+                        </button>
+                      </>
                     ) : (
-                      <button type="button" disabled={!!ocupado || !c.suportado || c.bloqueado} onClick={() => acao("ligar", { canal_id: c.id }, "Canal ligado no funil.")}>
+                      <button
+                        type="button"
+                        disabled={!!ocupado || !c.suportado || c.bloqueado}
+                        onClick={() => acao("ligar", { canal_id: c.id }, "Canal ligado no funil, já no automático.")}
+                      >
                         Ligar
                       </button>
                     )}

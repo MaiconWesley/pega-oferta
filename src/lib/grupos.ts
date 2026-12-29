@@ -149,6 +149,13 @@ export function getDbGrupos() {
              DELETE FROM grupo_esteira WHERE manual = 0 AND status = 'descartada' AND oferta_id IN (${csvRecente});
              INSERT INTO configuracoes (chave, valor) VALUES ('csv_nao_e_lixo_v1', 'true');`);
   }
+  // Canal do Postiz ligado antes de existir a chave "Envio automatico" nasceu manual e
+  // nunca postava sozinho (a tela nem tinha como ligar). Uma vez so: vira automatico.
+  // Depois disso quem manda e a chave na tela: desligar o automatico continua desligado.
+  if (!db.prepare("SELECT 1 FROM configuracoes WHERE chave = 'postiz_automatico_v1'").get()) {
+    db.exec(`UPDATE grupos_auto SET modo = 'auto' WHERE jid LIKE 'postiz:%' AND ativo = 1;
+             INSERT INTO configuracoes (chave, valor) VALUES ('postiz_automatico_v1', 'true');`);
+  }
   // Modos antigos ("com seguranca" / "total") viram automatico, com os mesmos ajustes
   db.exec("UPDATE grupos_auto SET modo = 'auto' WHERE modo IN ('seguro', 'total')");
   migrarDestinosAntigos(db);
