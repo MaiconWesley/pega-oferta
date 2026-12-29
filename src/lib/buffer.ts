@@ -274,17 +274,17 @@ export async function publicarOfertaNoBuffer(
     const input: Record<string, unknown> = { channelId: canalId, schedulingType: "automatic", mode: "shareNow" };
     if (formato) {
       // Story: o texto nao aparece. Post comum: legenda com o texto da rede.
-      const arte = await gerarArte(oferta, modelo!, formato);
+      const arte = await gerarArte(oferta, modelo!, formato, true);
       input.text = formato === "story" ? oferta.titulo.slice(0, 200) : textoParaRede(rede, oferta, mensagem);
       input.assets = [{ image: { id: await subirImagem(conta, arte) } }];
       input.metadata = { instagram: { type: formato, shouldShareToFeed: formato === "post" } };
     } else {
       input.text = textoParaRede(rede, oferta, mensagem);
       // Foto ajustada (quadrada, inteira): a URL crua a rede corta para caber no feed.
-      // Se baixar/ajustar falhar, volta para a URL como era antes.
+      // Sem foto que baixe de verdade nao publica (nada de post sem imagem).
       const foto = await baixarImagemPostagem(oferta.imagem_url).catch(() => null);
-      if (foto) input.assets = [{ image: { id: await subirImagem(conta, foto) } }];
-      else if (/^https:\/\//i.test(oferta.imagem_url || "")) input.assets = [{ image: { url: oferta.imagem_url } }];
+      if (!foto) return { ok: false, detalhe: "Sem foto do produto para o post do Buffer. Não publicou sem imagem." };
+      input.assets = [{ image: { id: await subirImagem(conta, foto) } }];
       if (rede === "facebook") input.metadata = { facebook: { type: "post" } };
     }
 

@@ -183,13 +183,10 @@ export async function publicarOfertaNoPostiz(
     for (const formato of formatos) {
       const texto =
         formato === "story" ? oferta.titulo.slice(0, 200) : textoParaRede(rede, oferta, mensagem);
-      let imagem: Array<{ id: string; path: string }> = [];
-      try {
-        const bytes = formato ? await gerarArte(oferta, modelo!, formato) : await bytesDaFoto(oferta.imagem_url);
-        if (bytes) imagem = [await subirImagemPostiz(bytes)];
-      } catch {
-        /* sem imagem tambem publica */
-      }
+      // Sem imagem nao publica: foto que nao baixa/gera arte segura o post inteiro
+      const bytes = formato ? await gerarArte(oferta, modelo!, formato, true) : await bytesDaFoto(oferta.imagem_url);
+      if (!bytes) return { ok: false, detalhe: "Sem foto do produto para o post do Postiz. Não publicou sem imagem." };
+      const imagem = [await subirImagemPostiz(bytes)];
       const settings: Record<string, unknown> = { __type: TIPO_POSTIZ[rede] || rede };
       if (formato) settings.post_type = formato;
       await apiPostiz("/posts", {

@@ -2,6 +2,7 @@ import { ehPaginaDeProduto } from "./afiliado";
 import { gerarId } from "./db";
 import { fetchSeguro } from "./rede-segura";
 import { getDbV3 } from "./db-v3";
+import { urlDeFotoPlausivel } from "./imagem-postagem";
 
 export interface MetadadosProduto {
   imagemUrl: string;
@@ -76,24 +77,58 @@ export function ehPaginaComFotoDeProduto(valor: string): boolean {
   }
 }
 
-/** Foto do bloco JSON-LD do tipo Product. */
-function fotoDoJsonLd(html: string): string {
+/** Fotos do bloco JSON-LD do tipo Product (todas, na ordem da pagina). */
+function fotosDoJsonLd(html: string): string[] {
+  const fotos: string[] = [];
   for (const script of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
       const documento = JSON.parse(script[1]);
       const nos = Array.isArray(documento) ? documento : documento?.["@graph"] || [documento];
       if (!Array.isArray(nos)) continue;
       const produto = nos.find((no) => [no?.["@type"]].flat().includes("Product"));
-      const imagens = [produto?.image].flat();
-      const candidata = imagens
-        .map((i) => (typeof i === "string" ? i : i?.contentUrl || i?.url))
-        .find((url) => typeof url === "string" && /^(https?:)?\/\//i.test(url));
-      if (candidata) return candidata;
+      for (const i of [produto?.image].flat()) {
+        const url = typeof i === "string" ? i : i?.contentUrl || i?.url;
+        if (typeof url === "string" && /^(https?:)?\/\//i.test(url)) fotos.push(url);
+      }
     } catch {
       /* paginas podem ter blocos JSON-LD invalidos alem do produto */
     }
   }
-  return "";
+  return fotos;
+}
+
+/**
+ * Fotos da galeria da pagina: <img> com srcset/data-src/src grandes.
+ * Loja sem og:image/JSON-LD (muito VTEX/minhaloja) so mostra o produto aqui.
+ */
+function fotosDaGaleria(html: string): string[] {
+  const fotos: Array<{ url: string; largura: number }> = [];
+  const juntar = (url: string, largura = 0) => {
+    const limpa = (url || "").trim();
+    if (limpa && !limpa.startsWith("data:")) fotos.push({ url: limpa, largura });
+  };
+  for (const img of html.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = img[0];
+    const atributo = (nome: string) => tag.match(new RegExp(`(?:^|\\s)${nome}\\s*=\\s*(["'])(.*?)\\1`, "is"))?.[2] || "";
+    const srcset = atributo("srcset") || atributo("data-srcset");
+    if (srcset) {
+      for (const parte of srcset.split(",")) {
+        const [url, tamanho] = parte.trim().split(/\s+/);
+        juntar(url, Number((tamanho || "").replace(/\D/g, "")) || 0);
+      }
+    }
+    juntar(atributo("data-src") || atributo("data-lazy-src") || atributo("data-original"));
+    juntar(atributo("src"), Number(atributo("width")) || 0);
+  }
+  // JSON embutido da loja (VTEX/Shopee/Magalu): "image":"https://...jpg"
+  for (const m of html.matchAll(/["'](?:image|imageUrl|imagem|foto)["']\s*:\s*["'](https?:\\?\/\\?\/[^"']+\.(?:jpe?g|png|webp)[^"']*)["']/gi)) {
+    juntar(m[1].replace(/\\\//g, "/"));
+  }
+  // Maior largura declarada primeiro; sem largura, ordem da pagina
+  return fotos
+    .map((f, i) => ({ ...f, i }))
+    .sort((a, b) => b.largura - a.largura || a.i - b.i)
+    .map((f) => f.url);
 }
 
 /**
@@ -110,19 +145,31 @@ export function fotoDaPagina(html: string, pagina: string): string {
   const amazon = /(^|\.)amazon\.com(?:\.br)?$/i.test(host);
   const mercadoLivre = /(^|\.)mercadoli[vb]re\.com(\.br)?$/i.test(host);
   const principal = amazon ? fotoOficialAmazon(html) : "";
-  const estruturada = fotoDoJsonLd(html);
-  const meta =
-    html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
-    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image(?::secure_url)?["']/i)?.[1] ||
-    html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i)?.[1];
-  const valor = mercadoLivre ? meta || estruturada : principal || estruturada || meta;
-  if (!valor) return "";
-  try {
-    const url = new URL(valor.replace(/&amp;/gi, "&"), pagina);
-    return /^https?:$/.test(url.protocol) && !url.username && !url.password ? url.href : "";
-  } catch {
-    return "";
+  const estruturadas = fotosDoJsonLd(html);
+  const metas = [
+    ...html.matchAll(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["']/gi),
+    ...html.matchAll(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image(?::secure_url)?["']/gi),
+    ...html.matchAll(/<meta[^>]+name=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)["']/gi),
+    ...html.matchAll(/<meta[^>]+itemprop=["']image["'][^>]+content=["']([^"']+)["']/gi),
+    ...html.matchAll(/<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']/gi),
+  ].map((m) => m[1]);
+  const galeria = fotosDaGaleria(html);
+  // Ordem de confianca por loja; a primeira candidata plausivel vence
+  // (logo/placeholder/miniatura nao contam como foto do produto).
+  const candidatas = mercadoLivre
+    ? [...metas, ...estruturadas, ...galeria]
+    : [principal, ...estruturadas, ...metas, ...galeria];
+  for (const valor of candidatas) {
+    if (!valor) continue;
+    try {
+      const url = new URL(valor.replace(/&amp;/gi, "&"), pagina);
+      if (url.protocol === "http:") url.protocol = "https:";
+      if (urlDeFotoPlausivel(url.href)) return url.href;
+    } catch {
+      /* candidata quebrada: tenta a proxima */
+    }
   }
+  return "";
 }
 
 /**

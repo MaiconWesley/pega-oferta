@@ -14,6 +14,8 @@ import { guardarBotAntigo, lerRegrasTelegram } from "./telegram";
 import { detectarLoja, ehLojaOficial, linkDeLojaOficial, type LojaOficial } from "./afiliado";
 import { ehFonteCsv } from "./fontes-csv";
 import { formatarMensagemOferta } from "./parser";
+import { urlDeFotoPlausivel } from "./imagem-postagem";
+import { garantirFotoDaOferta } from "./foto-oferta";
 
 /** manual: a fila do grupo enche sozinha e voce manda. auto: manda sozinho no ritmo do grupo. */
 export type ModoGrupo = "manual" | "auto";
@@ -67,6 +69,8 @@ export const PASSOU_NA_QUEBRA = "NOT EXISTS (SELECT 1 FROM quebra q WHERE q.ofer
 /** Motivos de link com conserto: ver religar-links. */
 export const MOTIVO_SEM_LINK = "Sem link oficial de loja";
 export const MOTIVO_SEM_TAG = "Link sem a sua tag de afiliado";
+/** Sem foto de verdade nao posta; o resgate recaptura e devolve pra fila. */
+export const MOTIVO_SEM_FOTO = "Sem foto do produto";
 
 export function getDbGrupos() {
   const db = getDbV4();
@@ -505,7 +509,10 @@ export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem, regras?: RegrasRe
   const loja = detectarLoja(o.url_afiliado || "");
   if (!linkDeLojaOficial(o.url_afiliado)) return MOTIVO_SEM_LINK;
   // Fonte CSV e escolha do usuario: entra na fila sem desconto/nota/nicho/loja barrando.
+  // Sem foto ela entra na fila, mas o disparo bloqueia ate recapturar (post sem imagem, nunca).
   if (ehFonteCsv({ tipo: o.fonte_tipo, url: o.fonte_url })) return null;
+  // Foto obrigatoria: sem URL plausivel de foto nem entra na fila (resgate recaptura depois)
+  if (!urlDeFotoPlausivel((o.imagem_url || "").replace(/^http:\/\//i, "https://"))) return MOTIVO_SEM_FOTO;
   if (g.lojas.length && !(g.lojas as string[]).includes(loja)) return `${NOME_LOJA[loja] || loja} desmarcada no grupo`;
   if (g.nichos.length) {
     const daOferta = (o.nichos || "").split(",").filter(Boolean);
@@ -797,6 +804,11 @@ async function enviarUma(
     marcar("descartada", MOTIVO_SEM_TAG);
     return { ok: false, parar: false, detalhe: r.detalhe };
   }
+  // Sem foto de verdade: sai da fila (nao prende o canal) e o resgate tenta recapturar
+  if (r?.status === "erro" && /Sem foto/i.test(r.detalhe)) {
+    marcar("descartada", MOTIVO_SEM_FOTO);
+    return { ok: false, parar: false, detalhe: r.detalhe };
+  }
   const detalhe = r.detalhe || "Falha no envio";
   // Sem resposta a tempo ela pode ter saido: repetir no grupo e pior que perder uma
   if (NAO_CONFIRMOU.test(detalhe)) {
@@ -893,6 +905,42 @@ const PRAZO_DA_FAIXA = 15 * 60_000;
 /** No WhatsApp e um por vez, que protege o numero. Os outros canais aguentam mais. */
 const JUNTOS: Record<Canal, number> = { whatsapp: 1, telegram: 4, redes: 3 };
 
+const resgateTentadoEm = new Map<string, number>();
+
+/**
+ * Oferta parada por falta de foto (descartada na triagem/envio ou CSV na fila sem foto):
+ * tenta recapturar na loja, poucas por vez e com descanso entre tentativas.
+ * Achou foto valida, ela volta pra fila dos canais onde estava descartada por esse motivo.
+ */
+export async function resgatarSemFoto(quantas = 3): Promise<number> {
+  const db = getDbGrupos();
+  const desde = limiteDaIdade();
+  const paradas = db
+    .prepare(
+      `SELECT DISTINCT o.id, o.imagem_url, o.url_original, o.url_afiliado
+       FROM grupo_esteira x JOIN ofertas o ON o.id = x.oferta_id
+       WHERE o.status != 'descartada' AND o.exemplo = 0 AND o.criado_em >= ?
+         AND ((x.status = 'descartada' AND x.motivo = ? AND x.manual = 0) OR x.status = 'fila')
+       ORDER BY o.criado_em DESC LIMIT 60`
+    )
+    .all(desde, MOTIVO_SEM_FOTO) as Array<{ id: string; imagem_url: string; url_original: string; url_afiliado: string }>;
+  let resgatadas = 0;
+  for (const o of paradas) {
+    if (resgatadas >= quantas) break;
+    if (urlDeFotoPlausivel((o.imagem_url || "").replace(/^http:\/\//i, "https://"))) continue;
+    if (Date.now() - (resgateTentadoEm.get(o.id) || 0) < 30 * 60_000) continue;
+    resgateTentadoEm.set(o.id, Date.now());
+    const foto = await garantirFotoDaOferta(o).catch(() => "");
+    if (!foto) continue;
+    db.prepare(
+      "UPDATE grupo_esteira SET status = 'fila', motivo = '', atualizado_em = ? WHERE oferta_id = ? AND status = 'descartada' AND motivo = ? AND manual = 0"
+    ).run(new Date().toISOString(), o.id, MOTIVO_SEM_FOTO);
+    resgatadas++;
+  }
+  if (resgateTentadoEm.size > 2000) resgateTentadoEm.clear();
+  return resgatadas;
+}
+
 /**
  * Roda sozinho no servidor: tria todos os grupos e manda nos automaticos quando der a hora de cada um. Cada canal anda na sua
  * faixa: WhatsApp lento ou fora do ar nao atrasa Telegram nem redes.
@@ -908,6 +956,8 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
       tirarVelhasDaFila();
       esquecerVencidas();
       faxinaDaEsteira();
+      // Foto que faltava: recaptura e devolve pra fila (sem travar a rodada se a loja demorar)
+      await resgatarSemFoto().catch(() => 0);
     }
   } catch (e) {
     console.error("[envios] limpeza:", e instanceof Error ? e.message : e);

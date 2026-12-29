@@ -582,11 +582,13 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
       }
 
       const lojaFinal = mapearLojaPorDominio(o.storeDomain, o.storeName);
-      const imagem = o.offerPhoto
+      let imagem = o.offerPhoto
         ? o.offerPhoto.startsWith("http")
           ? o.offerPhoto
           : `https://i.promobit.com.br${o.offerPhoto}`
         : "";
+      // Sem foto do Promobit: busca na pagina do produto antes de gravar sem imagem
+      if (!imagem) imagem = (await extrairMetadadosUrl(link.urlLoja, true).catch(() => null))?.imagemUrl || "";
       const cupom = (o.offerCoupon || "").trim().toUpperCase();
       const criadoEm =
         o.offerPublished && !Number.isNaN(Date.parse(o.offerPublished))

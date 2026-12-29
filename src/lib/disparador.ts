@@ -18,6 +18,7 @@ import { publicarOfertaNoPostiz } from "./postiz";
 import { decifrarSegredo } from "./cofre";
 import { lerRegrasRedes } from "./regras-redes";
 import { lerRegrasTelegram, postarNoTelegram } from "./telegram";
+import { garantirFotoDaOferta } from "./foto-oferta";
 
 /** So link oficial de loja vai pro grupo (nunca pagina de agregador ou site qualquer). */
 export function linkDeAgregador(url: string | null | undefined): boolean {
@@ -291,6 +292,22 @@ export async function dispararOfertaEmGrupos(
   const base = { mensagem, imagem_url: oferta.imagem_url || "", total: destinos.length };
   const bloqueioLink = motivoBloqueioLink(oferta, marca);
   if (bloqueioLink) return { ...base, ok: false, status: "erro", detalhe: bloqueioLink, enviados: 0, resultados: [] };
+  // Foto obrigatoria: valida a guardada e, se ela nao prestar, recaptura na loja.
+  // Sem foto de verdade nenhum post sai (rede social, WhatsApp, Telegram, conexao).
+  const foto = await garantirFotoDaOferta(oferta);
+  if (!foto) {
+    return {
+      ...base,
+      imagem_url: "",
+      ok: false,
+      status: "erro",
+      detalhe: "Sem foto do produto: a imagem guardada não abre e a loja não entregou outra. Não postou sem imagem.",
+      enviados: 0,
+      resultados: [],
+    };
+  }
+  oferta.imagem_url = foto;
+  base.imagem_url = foto;
 
   const resultados: ResultadoDisparo["resultados"] = [];
   const modoTeste = emModoTeste();

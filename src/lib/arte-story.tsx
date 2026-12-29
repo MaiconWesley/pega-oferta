@@ -174,7 +174,13 @@ async function logoPronto(logo: string, altura: number): Promise<string> {
 type DadosArte = Pick<Oferta, "titulo" | "loja" | "preco" | "preco_antigo" | "desconto_pct" | "cupom" | "imagem_url">;
 
 /** Gera a arte em JPEG: story 1080x1920 ou post comum 1080x1350 (4:5 do feed). */
-export async function gerarArte(oferta: DadosArte, modelo: ModeloArte = lerModeloArte(), formato: FormatoArte = "story"): Promise<Buffer> {
+export async function gerarArte(
+  oferta: DadosArte,
+  modelo: ModeloArte = lerModeloArte(),
+  formato: FormatoArte = "story",
+  /** Publicacao de verdade: arte sem a foto do produto nao sai. Previa nao exige. */
+  exigirFoto = false
+): Promise<Buffer> {
   const post = formato === "post";
   const altura = post ? 1350 : 1920;
   const padTopo = post ? 56 : 250;
@@ -191,6 +197,7 @@ export async function gerarArte(oferta: DadosArte, modelo: ModeloArte = lerModel
     fotoDoProduto(oferta.imagem_url),
     modelo.logo ? logoPronto(modelo.logo, modelo.logo_altura) : Promise.resolve(""),
   ]);
+  if (exigirFoto && !foto) throw new Error("Sem foto do produto para a arte. Não publicou sem imagem.");
   const loja = (LOJAS[oferta.loja] || oferta.loja || "").toUpperCase();
   const topo = [modelo.arroba || "OFERTA", loja].filter(Boolean).join(" · ");
   const antigo = oferta.preco_antigo && oferta.preco_antigo > oferta.preco ? oferta.preco_antigo : null;
