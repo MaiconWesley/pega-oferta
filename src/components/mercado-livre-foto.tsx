@@ -8,6 +8,7 @@ export function MercadoLivreFoto() {
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [situacao, setSituacao] = useState("");
+  const [indisponivel, setIndisponivel] = useState(false);
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -16,7 +17,11 @@ export function MercadoLivreFoto() {
         const resposta = await fetch("/api/afiliados/mercadolivre", { signal: controlador.signal });
         if (!resposta.ok) return;
         const status = (await resposta.json()) as { estado: string; ate?: string };
+        setIndisponivel(status.estado === "indisponivel");
         setSituacao(
+          status.estado === "indisponivel"
+            ? "Aqui no servidor não dá para fazer esse login: ele abriria uma janela do Chrome dentro do servidor, onde você não vê nem digita. Ele só funciona rodando o pega-oferta no seu computador. Sem ele, a foto e o preço das ofertas do Mercado Livre vêm pela API oficial; se a API não responder, a oferta pode sair sem foto. A sua tag de afiliado não depende disso: ela se cadastra no campo acima."
+            :
           status.estado === "sem_login"
             ? "Sem login: ofertas do Mercado Livre vindas de grupos podem sair sem foto."
             : status.estado === "verificacao"
@@ -61,12 +66,16 @@ export function MercadoLivreFoto() {
           {situacao}
         </p>
       )}
+      {!indisponivel && (
+        <>
       <p className="risco">
         Este login é opcional e <b>por sua conta e risco</b>: o pega-oferta abre as páginas dos produtos com a sua conta, e o Mercado Livre pode limitar ou bloquear contas usadas por programas. <Link href="/termos">Termos de uso e privacidade</Link>
       </p>
       <button type="button" disabled={ocupado} onClick={() => void abrir()} className="fn-bot">
         {ocupado ? "Abrindo" : "Entrar no Mercado Livre"}
       </button>
+        </>
+      )}
       {mensagem && (
         <p role="status" className="dica mt-3">
           {mensagem}

@@ -28,3 +28,13 @@ export function localizarNavegador(canalPreferido?: string): string {
   if (!executavel) throw new Error("Google Chrome ou Microsoft Edge não encontrado.");
   return executavel;
 }
+
+/** True se ha Chrome/Edge instalado nesta maquina (no container do servidor, nao ha). */
+export function temNavegadorLocal(canalPreferido?: string): boolean {
+  try {
+    localizarNavegador(canalPreferido);
+    return true;
+  } catch {
+    return false;
+  }
+}

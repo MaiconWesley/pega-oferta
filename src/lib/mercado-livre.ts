@@ -9,7 +9,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, type BrowserContext, type Page, type Route } from "playwright-core";
-import { localizarNavegador } from "./navegador-local";
+import { localizarNavegador, temNavegadorLocal } from "./navegador-local";
 import { fetchSeguro } from "./rede-segura";
 
 const LOGIN = "https://www.mercadolivre.com.br/afiliados/linkbuilder";
@@ -36,7 +36,20 @@ function temLogin(): boolean {
   return fs.existsSync(path.join(perfil, "Local State"));
 }
 
+/**
+ * O login abre uma janela do Chrome NA MAQUINA que roda o pega. No servidor
+ * (Coolify/container) nao ha Chrome nem tela: a janela abriria dentro do
+ * servidor, invisivel para a pessoa. Nesse caso o login nao existe aqui e a
+ * foto/preco vem so pela API oficial do ML.
+ */
+export function loginMercadoLivreDisponivel(): boolean {
+  if (!temNavegadorLocal(process.env.PEGA_ML_BROWSER)) return false;
+  if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return false;
+  return true;
+}
+
 export function lerEstadoMercadoLivre() {
+  if (!loginMercadoLivreDisponivel()) return { estado: "indisponivel" as const };
   if (!temLogin()) return { estado: "sem_login" as const };
   if (estado.pegaMercadoLivrePedeLogin) return { estado: "verificacao" as const };
   const ate = estado.pegaMercadoLivreAguardarAte || 0;
@@ -97,6 +110,7 @@ async function pagina(): Promise<Page> {
 
 /** Abre o Chrome do pega no Mercado Livre para a pessoa fazer login (uma vez). */
 export async function abrirLoginMercadoLivre() {
+  if (!loginMercadoLivreDisponivel()) throw new Error("login_indisponivel_no_servidor");
   return naFila(async () => {
     if (estado.pegaMercadoLivreLogin) return "ja_aberto";
     const navegador = localizarNavegador(process.env.PEGA_ML_BROWSER);
