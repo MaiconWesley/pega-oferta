@@ -25,8 +25,9 @@ export async function POST(req: Request) {
     disparar?: boolean;
     origem_label?: string;
     imagem_url?: string;
+    imagem_base64?: string;
     criado_em?: string;
-  }>(req, "texto", "marca_id", "origem_label", "imagem_url", "criado_em");
+  }>(req, "texto", "marca_id", "origem_label", "imagem_url", "imagem_base64", "criado_em");
   if (!body.texto?.trim()) return NextResponse.json({ erro: "Campo texto obrigatorio." }, { status: 400 });
   if (body.disparar && !alcanca(acesso.nivel, "enviar")) return NextResponse.json({ erro: "Essa chave não pode enviar." }, { status: 403 });
 
@@ -36,6 +37,12 @@ export async function POST(req: Request) {
     fonteId: "api_v1",
     origem: (body.origem_label || "").trim() || "API / Extensao",
     imagem: body.imagem_url,
+    // Foto em bytes (grupo de WhatsApp) so de chamada interna/painel: chave de
+    // fora nao sobe foto para o ImgBB da conta.
+    imagemBase64:
+      !acesso.deFora && body.imagem_base64 && body.imagem_base64.length <= 24_000_000
+        ? body.imagem_base64
+        : undefined,
     criadoEm: body.criado_em,
     aprovada: Boolean(body.disparar),
   });

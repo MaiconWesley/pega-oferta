@@ -24,6 +24,7 @@ import fsSync from "node:fs";
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   generateMessageIDV2,
   isJidGroup,
@@ -31,10 +32,12 @@ import makeWASocket, {
   S_WHATSAPP_NET,
   useMultiFileAuthState,
   type MiscMessageGenerationOptions,
+  type WAMessage,
   type WASocket,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import QRCode from "qrcode";
+import { arquivoDa } from "./leitor.js";
 import { acharJid, criarPrivado, Recusado, telefoneDa } from "./privado.js";
 import { comPrevia } from "./miniatura.js";
 
@@ -168,6 +171,9 @@ interface MsgCache {
   jid: string;
   texto: string;
   timestampMs: number;
+  /** Mensagem crua, para baixar a foto do produto que veio junto da oferta. */
+  msg?: WAMessage;
+  instancia?: string;
 }
 
 const logger = pino({ level: "silent" });
@@ -301,6 +307,46 @@ function detectarLojaRapida(texto: string): string {
   return "";
 }
 
+const MAX_FOTO_GRUPO = 12 * 1024 * 1024;
+
+/**
+ * A oferta do grupo quase sempre vem com a foto do produto na propria
+ * mensagem. Baixa essa foto e manda os bytes para o painel, que sobe no
+ * ImgBB (album da categoria) e usa no anuncio — sem depender da foto da
+ * pagina da loja. Falhou o download: oferta segue sem a foto do grupo.
+ */
+async function baixarFotoGrupo(item: MsgCache): Promise<string> {
+  const msg = item.msg;
+  if (!msg?.message) return "";
+  const arquivo = arquivoDa(msg.message as Record<string, unknown>);
+  if (!arquivo || arquivo.tipo !== "imagem") {
+    // Oferta em texto com previa de link: a miniatura da previa e a foto do produto.
+    const previa = (msg.message as { extendedTextMessage?: { jpegThumbnail?: Uint8Array | string } })
+      .extendedTextMessage?.jpegThumbnail;
+    if (previa) {
+      const bytes = typeof previa === "string" ? Buffer.from(previa, "base64") : Buffer.from(previa);
+      if (bytes.length > 2_000 && bytes.length <= MAX_FOTO_GRUPO) return bytes.toString("base64");
+    }
+    return "";
+  }
+  if (arquivo.tamanho > MAX_FOTO_GRUPO) return "";
+  const sock = instancias.get(item.instancia || "principal")?.sock;
+  if (!sock) return "";
+  try {
+    const dados = (await downloadMediaMessage(
+      { ...msg, message: arquivo.no } as WAMessage,
+      "buffer",
+      {},
+      { logger, reuploadRequest: sock.updateMediaMessage }
+    )) as Buffer;
+    if (!dados.length || dados.length > MAX_FOTO_GRUPO) return "";
+    return dados.toString("base64");
+  } catch (e) {
+    console.error("[whatsapp] nao baixou foto do grupo:", e instanceof Error ? e.message : e);
+    return "";
+  }
+}
+
 async function processarMensagemGrupoEspelhado(item: MsgCache) {
   if (processadosIds.has(item.id)) return;
   lembrarId(processadosIds, item.id);
@@ -330,15 +376,18 @@ async function processarMensagemGrupoEspelhado(item: MsgCache) {
     /\b[A-Z]{3,}[0-9]{1,}[A-Z0-9]*\b/.test(texto);
 
   if (temLink) {
+    const imagemBase64 = await baixarFotoGrupo(item);
     await fetch(`${APP_URL}/api/v1/ofertas`, {
       method: "POST",
-      signal: AbortSignal.timeout(60_000),
+      // Painel sobe a foto no ImgBB antes de responder: prazo maior.
+      signal: AbortSignal.timeout(90_000),
       headers: CABECALHOS_PAINEL,
       body: JSON.stringify({
         texto,
         disparar: false,
         origem_label: origemLabel,
         criado_em: criadoEm,
+        ...(imagemBase64 ? { imagem_base64: imagemBase64 } : {}),
       }),
     }).catch(() => {});
   }
@@ -775,6 +824,8 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          msg: msg as WAMessage,
+          instancia: inst.id,
         };
         guardarNoHistorico(item);
         if (gruposEspelhados.has(jid)) {
@@ -818,6 +869,8 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          msg: msg as WAMessage,
+          instancia: inst.id,
         };
         guardarNoHistorico(item);
         if (gruposEspelhados.has(jid)) {

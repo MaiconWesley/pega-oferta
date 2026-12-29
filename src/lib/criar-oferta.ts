@@ -2,20 +2,34 @@ import { jaExisteRecente } from "./coletor";
 import { gerarId, getDb, type Marca, type Oferta } from "./db";
 import { registrarPrecoHistorico } from "./db-v3";
 import { getDbV4 } from "./db-v4";
+import { subirFotoImgbb } from "./imgbb";
+import { classificarNichos } from "./nichos";
 import { parsearTextoOferta } from "./parser";
 import { registrarCupomAutomatico } from "./scraper-og";
 
 /** Um texto ou link vira oferta: colado no painel, vindo da extensao, da API, do espelho de grupo ou de um agente. */
-export async function criarOferta(b: { texto: string; marcaId?: string; fonteId?: string; origem?: string; imagem?: string; criadoEm?: string; aprovada?: boolean; forcar?: boolean }) {
+export async function criarOferta(b: { texto: string; marcaId?: string; fonteId?: string; origem?: string; imagem?: string; imagemBase64?: string; criadoEm?: string; aprovada?: boolean; forcar?: boolean }) {
   getDbV4();
   const db = getDb();
   const marca = (b.marcaId ? db.prepare("SELECT * FROM marcas WHERE id = ?").get(b.marcaId) : db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1").get()) as Marca | undefined;
   if (!marca) return { erro: "sem_marca" as const };
   const origem = b.origem || "";
-  // Mensagem espelhada de grupo/canal: a foto que veio junto e a do grupo, nao a do produto
   const espelhada = /^(WhatsApp|Telegram) · /.test(origem);
   const p = await parsearTextoOferta(b.texto, marca, espelhada);
   if (!b.forcar && jaExisteRecente(p.hash_dedup, undefined, undefined, origem ? { origem, preco: p.preco, cupom: p.cupom } : undefined)) return { erro: "repetida" as const, parseada: p };
+  // Foto que veio junto da mensagem do grupo e a foto do produto: sobe para o
+  // ImgBB no album da categoria e vira a foto do anuncio. Se o upload falhar,
+  // cai para a foto da pagina da loja — a oferta nunca trava por causa da foto.
+  let fotoGrupo = "";
+  if (b.imagemBase64) {
+    try {
+      const bytes = Buffer.from(b.imagemBase64, "base64");
+      const categoria = classificarNichos(p.titulo)[0] || "geral";
+      fotoGrupo = (await subirFotoImgbb(bytes, categoria, p.titulo))?.url || "";
+    } catch {
+      fotoGrupo = "";
+    }
+  }
   const id = gerarId("ofr");
   const em = b.criadoEm && !Number.isNaN(Date.parse(b.criadoEm)) ? new Date(b.criadoEm) : new Date();
   db.prepare(
@@ -36,7 +50,7 @@ export async function criarOferta(b: { texto: string; marcaId?: string; fonteId?
     p.cupom,
     p.url_original,
     p.url_afiliado,
-    (espelhada ? "" : (b.imagem || "").trim()) || p.imagem_url,
+    fotoGrupo || (espelhada ? "" : (b.imagem || "").trim()) || p.imagem_url,
     p.hash_dedup,
     b.aprovada ? "aprovada" : "nova",
     b.texto.trim(),
