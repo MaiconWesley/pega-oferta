@@ -2,12 +2,12 @@ import { getDb, type Oferta } from "@/lib/db";
 import { lerModeloArte } from "@/lib/arte-story";
 import { limparTituloOferta } from "@/lib/parser";
 import { CODIGO_BIO, JID_BIO, codigoPara, lerLinkProprio, linkProprioAtivo, registrarClique } from "@/lib/link-proprio";
-import { linkDoDestino } from "@/lib/rastreio";
-import { aparelhoDoUa, ehRobo, lojaDoLink } from "@/lib/rastreio-link";
+import { linkDaLojaNoDestino } from "@/lib/rastreio";
+import { aparelhoDoUa, ehRobo } from "@/lib/rastreio-link";
 
 export const dynamic = "force-dynamic";
 
-const NOME_LOJA: Record<string, string> = { amazon: "Amazon", mercadolivre: "Mercado Livre", shopee: "Shopee", aliexpress: "AliExpress", magalu: "Magalu" };
+const NOME_LOJA: Record<string, string> = { amazon: "Amazon", mercadolivre: "Mercado Livre", shopee: "Shopee", aliexpress: "AliExpress", magalu: "Magalu", boticario: "Grupo Boticário", natura: "Natura / Avon", jequiti: "Jequiti", shein: "Shein", tiktok: "TikTok Shop", kwai: "Kwai Shop", awin: "Awin" };
 
 function esc(v: string) {
   return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
@@ -42,15 +42,16 @@ async function linksDaBio(ofertas: Oferta[]): Promise<Map<string, string>> {
   }
   await Promise.all(
     novas.slice(0, 8).map(async (o) => {
-      const url = await linkDoDestino(o, JID_BIO, "Link na bio", "instagram");
+      // Destino guardado e o link da loja (com a tag); quem clica passa pelo /l/ daqui
+      const url = await linkDaLojaNoDestino(o.url_afiliado, JID_BIO, "Link na bio");
       mapa.set(o.id, url + "\u0000" + codigoPara(o.id, JID_BIO, url));
     })
   );
   const final = new Map<string, string>();
   for (const o of ofertas) {
     const [url, codigo] = (mapa.get(o.id) || o.url_afiliado).split("\u0000");
-    const loja = lojaDoLink(url);
-    final.set(o.id, ativo && codigo && loja && loja !== "amazon" && cfg.lojas.includes(loja) ? `${cfg.url}/l/${codigo}` : url);
+    // Toda loja passa pelo site, Amazon incluida; destino ja curto nao encurta de novo
+    final.set(o.id, ativo && codigo && !url.startsWith(`${cfg.url}/l/`) ? `${cfg.url}/l/${codigo}` : url);
   }
   return final;
 }

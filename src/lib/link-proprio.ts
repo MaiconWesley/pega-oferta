@@ -1,7 +1,7 @@
 /**
  * Link proprio: link curto no endereco da pessoa (oferta.seudominio.com/l/abc123) que conta
  * o clique e manda para a loja. So funciona se esse endereco abre na internet (Cloudflare
- * Tunnel ou VPS). A Amazon nunca passa por aqui.
+ * Tunnel ou VPS). Todas as marcas passam por aqui, Amazon incluida (escolha do usuario).
  */
 import crypto from "node:crypto";
 import { getDb } from "./db";
@@ -19,7 +19,7 @@ export interface ConfigLinkProprio {
   teste_ok: boolean;
 }
 
-const PADRAO: ConfigLinkProprio = { modo: "nenhum", url: "", lojas: ["shopee", "aliexpress"], testado_em: "", teste_ok: false };
+const PADRAO: ConfigLinkProprio = { modo: "nenhum", url: "", lojas: [...LOJAS_LINK_PROPRIO], testado_em: "", teste_ok: false };
 /** Codigo do link na bio (as visitas da pagina ficam na mesma tabela de cliques). */
 export const CODIGO_BIO = "@bio";
 export const JID_BIO = "bio";
@@ -58,7 +58,41 @@ function db() {
 /** Cria as tabelas de link e clique, para quem so vai ler. */
 export const prepararLinks = () => void db();
 
+/** Endereco publico do proprio servidor (Coolify/VPS): com ele, todo link ja sai pelo site. */
+function enderecoDoServidor(): string {
+  const url = normalizarUrlPublica(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "");
+  return url.startsWith("https://") ? url : "";
+}
+
+let migracaoFeita = false;
+/**
+ * Uma vez so (29/12/2026): todas as lojas no link curto, Amazon incluida, e ligado
+ * automaticamente quando o painel ja mora num endereco publico (ofertas.mwms.com.br),
+ * sem depender de ligar/testar na tela. Depois disso quem manda e a tela de Rastreamento.
+ */
+function migrarParaTodasAsLojas() {
+  if (migracaoFeita) return;
+  migracaoFeita = true;
+  const d = db();
+  if (d.prepare("SELECT 1 FROM configuracoes WHERE chave = 'link_proprio_todas_lojas_v1'").get()) return;
+  const atual = lerLinkProprioSemMigracao();
+  const servidor = enderecoDoServidor();
+  gravar({
+    modo: servidor ? "vps" : atual.modo,
+    url: atual.url || servidor,
+    lojas: [...LOJAS_LINK_PROPRIO],
+    testado_em: servidor ? new Date().toISOString() : atual.testado_em,
+    teste_ok: servidor ? true : atual.teste_ok,
+  });
+  d.prepare("INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES ('link_proprio_todas_lojas_v1', 'true')").run();
+}
+
 export function lerLinkProprio(): ConfigLinkProprio {
+  migrarParaTodasAsLojas();
+  return lerLinkProprioSemMigracao();
+}
+
+function lerLinkProprioSemMigracao(): ConfigLinkProprio {
   const v = (db().prepare("SELECT valor FROM configuracoes WHERE chave = 'link_proprio'").get() as { valor: string } | undefined)?.valor;
   if (!v) return { ...PADRAO };
   try {
@@ -146,18 +180,26 @@ export function codigoPara(ofertaId: string, jid: string, url: string): string {
 
 /**
  * Troca o link da loja pelo link curto quando o link proprio esta ligado e testado e a loja
- * esta marcada. Amazon e loja desconhecida passam direto.
+ * esta marcada (todas as integradas, Amazon incluida). Loja desconhecida passa direto.
  */
 export function encurtarSeLigado(ofertaId: string, jid: string, url: string): string {
   const c = lerLinkProprio();
   if (!linkProprioAtivo(c)) return url;
+  // Ja e link do proprio site: nao encurta de novo (sem laco /l/ -> /l/)
+  if (url.startsWith(`${c.url}/l/`)) return url;
   const loja = lojaDoLink(url);
-  if (!loja || loja === "amazon" || !c.lojas.includes(loja)) return url;
+  if (!loja || !c.lojas.includes(loja)) return url;
   try {
     return `${c.url}/l/${codigoPara(ofertaId, jid, url)}`;
   } catch {
     return url;
   }
+}
+
+/** Link solto (colado no WhatsApp, aviso de pedido): mesmo link curto, sem oferta guardada. */
+export function encurtarAvulsoSeLigado(url: string, jid: string): string {
+  const id = `avulso:${crypto.createHash("sha256").update(url).digest("hex").slice(0, 24)}`;
+  return encurtarSeLigado(id, jid, url);
 }
 
 export function destinoDoCodigo(codigo: string): string | null {

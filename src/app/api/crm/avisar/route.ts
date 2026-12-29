@@ -4,11 +4,12 @@ import type { Marca, Oferta } from "@/lib/db";
 import { getDbV3, type CrmContato } from "@/lib/db-v3";
 import { emModoTeste, motivoBloqueioLink, MSG_MODO_TESTE } from "@/lib/disparador";
 import { cabecalhosWhatsapp } from "@/lib/segredo-interno";
+import { linkDoDestino } from "@/lib/rastreio";
 
 export const dynamic = "force-dynamic";
 const WA_URL = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
 
-function textoDoAviso(contato: CrmContato, oferta: Oferta): string {
+function textoDoAviso(contato: CrmContato, oferta: Oferta, link: string): string {
   const primeiroNome = contato.nome.trim().split(/\s+/)[0] || "";
   const preco = oferta.preco > 0 ? `R$ ${oferta.preco.toFixed(2).replace(".", ",")}` : "";
   return [
@@ -18,7 +19,7 @@ function textoDoAviso(contato: CrmContato, oferta: Oferta): string {
     preco ? `💰 ${preco}` : null,
     oferta.cupom ? `🎟️ Cupom: ${oferta.cupom}` : null,
     "",
-    `🛒 ${oferta.url_afiliado}`,
+    `🛒 ${link}`,
   ]
     .filter((l): l is string => l !== null)
     .join("\n");
@@ -53,7 +54,8 @@ export async function POST(req: Request) {
     const bloqueio = motivoBloqueioLink(oferta, marca);
     if (bloqueio) return NextResponse.json({ ok: false, erro: bloqueio }, { status: 422 });
     telefone = telefone || contato.telefone.trim();
-    texto = texto || textoDoAviso(contato, oferta);
+    // Aviso tambem sai pelo site (link curto), igual todo canal
+    texto = texto || textoDoAviso(contato, oferta, await linkDoDestino(oferta, "crm", "Pedidos", "whatsapp"));
     imagem = imagem || oferta.imagem_url || "";
   }
 

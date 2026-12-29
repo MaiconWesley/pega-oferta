@@ -7,6 +7,7 @@ import { motivoBloqueioLink, TEMPLATE_PADRAO } from "./disparador";
 import { extrairUrls, formatarMensagemOferta, parsearTextoOferta } from "./parser";
 import { getDbQuebra, lerNaLoja } from "./quebra";
 import { linkDaLojaNoDestino, linkDoDestino } from "./rastreio";
+import { encurtarAvulsoSeLigado } from "./link-proprio";
 import { fetchSeguro } from "./rede-segura";
 import { credenciaisShopee } from "./shopee-api";
 import { ErroZap, pedirAoZap } from "./zap";
@@ -107,7 +108,7 @@ export async function prepararLink(texto: string): Promise<Pronta> {
     if (l?.estado === "acabou") throw new ErroZap("Esse produto está sem estoque na loja.");
     if (l?.estado === "lida") Object.assign(o, { preco: l.preco, preco_antigo: l.preco_antigo, desconto_pct: l.preco_antigo > l.preco ? Math.round(100 - (l.preco / l.preco_antigo) * 100) : 0 });
   }
-  return pronta(o, linkDaLojaNoDestino(o.url_afiliado, ...CANAL), marca);
+  return pronta(o, linkDaLojaNoDestino(o.url_afiliado, ...CANAL).then((u) => encurtarAvulsoSeLigado(u, CANAL[0])), marca);
 }
 
 /** Troca os links de loja de um texto pelos seus. Um que nao der, nao troca nenhum: metade trocada engana. */
@@ -116,11 +117,16 @@ export async function porMinhaTag(texto: string): Promise<string> {
   let novo = texto;
   // Do maior para o menor: um link pode ser o comeco de outro
   for (const url of extrairUrls(texto).sort((a, b) => b.length - a.length)) {
-    if (linkComTagDoUsuario(url, marca, { shopeeApiAtiva: Boolean(credenciaisShopee()), urlOriginal: url })) continue;
+    const escrito = novo.includes(url) ? url : url.replace(/^https:\/\//, "");
+    if (linkComTagDoUsuario(url, marca, { shopeeApiAtiva: Boolean(credenciaisShopee()), urlOriginal: url })) {
+      // Ja tem a sua tag: so troca pelo link do site, igual todo o resto
+      novo = novo.split(escrito).join(encurtarAvulsoSeLigado(await linkDaLojaNoDestino(url, ...CANAL), CANAL[0]));
+      continue;
+    }
+    // Inclui link promobit.com.br: o conversor pega o destino final e poe a sua tag
     const l = await linkDaLojaComTag(url, marca).catch(() => null);
     if (!l || motivoBloqueioLink({ url_afiliado: l.urlAfiliado, url_original: l.urlLoja }, marca)) throw new ErroZap(SEM_TAG);
-    const escrito = novo.includes(url) ? url : url.replace(/^https:\/\//, "");
-    novo = novo.split(escrito).join(await linkDaLojaNoDestino(l.urlAfiliado, ...CANAL));
+    novo = novo.split(escrito).join(encurtarAvulsoSeLigado(await linkDaLojaNoDestino(l.urlAfiliado, ...CANAL), CANAL[0]));
   }
   return novo;
 }

@@ -18,9 +18,17 @@ export interface LinkProprio {
 }
 
 const LOJAS = [
+  { id: "amazon", nome: "Amazon" },
   { id: "shopee", nome: "Shopee" },
   { id: "aliexpress", nome: "AliExpress" },
   { id: "mercadolivre", nome: "Mercado Livre" },
+  { id: "boticario", nome: "Grupo Boticário" },
+  { id: "natura", nome: "Natura / Avon" },
+  { id: "magalu", nome: "Magalu" },
+  { id: "jequiti", nome: "Jequiti" },
+  { id: "shein", nome: "Shein" },
+  { id: "tiktok", nome: "TikTok Shop" },
+  { id: "kwai", nome: "Kwai Shop" },
   { id: "awin", nome: "Awin" },
 ];
 
@@ -101,7 +109,7 @@ export function LigarLinkProprio({
 
   return (
     <div className="text-center">
-      <p className="dica">Um link curto no seu endereço conta cada clique e leva para a loja. A Amazon fica de fora: ela corta a comissão de link redirecionado.</p>
+      <p className="dica">Um link curto no seu endereço conta cada clique e leva para a loja. Todas as marcas passam por ele, Amazon incluída — ela pode cortar a comissão de compra redirecionada, o risco é seu.</p>
       <div role="radiogroup" aria-label="Como o link abre na internet" className="troca my-6">
         {(
           [

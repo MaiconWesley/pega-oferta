@@ -12,6 +12,7 @@ import { extrairMetadadosUrl } from "./scraper-og";
 import { finalizarLinkAfiliado, fotoProdutoShopee } from "./shopee-api";
 import { extrairFotoProdutoMercadoLivre } from "./mercado-livre";
 import { extrairPrecos } from "./preco";
+import { ehLinkPromobit, resolverLinkPromobit } from "./promobit-link";
 
 export { extrairPrecos };
 
@@ -85,7 +86,7 @@ export function extrairUrls(texto: string): string[] {
   }
   // Grupo de WhatsApp costuma mandar o link sem "https://" (ex.: amzn.to/xyz, link.amazon/abc, meli.la/abc)
   const semEsquema =
-    /(?:^|[\s(*_~])((?:[a-z0-9-]+\.)*(?:amzn\.[a-z]{2,3}|a\.co|[a-z0-9-]+\.amazon|amazon\.com(?:\.br)?|meli\.la|mercadoli[vb]re\.com(?:\.br)?|shopee\.com\.br|shope\.ee|shp\.ee|aliexpress\.com|boticario\.com\.br|oboticario\.com\.br|eudora\.com\.br|quemdisseberenice\.com\.br|qdb\.com\.br|belezanaweb\.com\.br|vult\.com\.br|ouiparis\.com|trussprofessional\.com\.br|grupoboticario\.com\.br|natura\.com\.br|natura\.com|avon\.com\.br|bit\.ly|tinyurl\.com|cutt\.ly|tidd\.ly)\/[^\s<>()]+)/gi;
+    /(?:^|[\s(*_~])((?:[a-z0-9-]+\.)*(?:amzn\.[a-z]{2,3}|a\.co|[a-z0-9-]+\.amazon|amazon\.com(?:\.br)?|meli\.la|mercadoli[vb]re\.com(?:\.br)?|shopee\.com\.br|shope\.ee|shp\.ee|aliexpress\.com|boticario\.com\.br|oboticario\.com\.br|eudora\.com\.br|quemdisseberenice\.com\.br|qdb\.com\.br|belezanaweb\.com\.br|vult\.com\.br|ouiparis\.com|trussprofessional\.com\.br|grupoboticario\.com\.br|natura\.com\.br|natura\.com|avon\.com\.br|bit\.ly|tinyurl\.com|cutt\.ly|tidd\.ly|promobit\.com\.br)\/[^\s<>()]+)/gi;
   for (const m of texto.matchAll(semEsquema)) {
     if (/https?:\/\/$/i.test(texto.slice(0, (m.index ?? 0) + m[0].indexOf(m[1])))) continue;
     achados.push({ pos: m.index ?? 0, url: `https://${limparFimDoLink(m[1])}` });
@@ -112,7 +113,8 @@ export async function urlDaLojaNaMensagem(texto: string): Promise<{ encontrada: 
   const urls = extrairUrls(texto).slice(0, 4);
   let primeiro = { encontrada: urls[0] || "", expandida: "" };
   for (const u of urls) {
-    const exp = await desencurtarUrl(u);
+    // Link do Promobit: conversor pega o destino final; a tag dele sai na conversao seguinte
+    const exp = ehLinkPromobit(u) ? (await resolverLinkPromobit(u)) || u : await desencurtarUrl(u);
     if (!primeiro.expandida) primeiro = { encontrada: u, expandida: exp };
     if (chegouNaLoja(exp)) return { encontrada: u, expandida: exp };
   }

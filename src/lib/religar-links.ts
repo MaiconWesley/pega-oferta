@@ -4,6 +4,7 @@ import type { Marca } from "./db";
 import { getDbGrupos, MOTIVO_SEM_LINK, MOTIVO_SEM_TAG, triarTodos } from "./grupos";
 import { urlDaLojaNaMensagem } from "./parser";
 import { finalizarLinkAfiliado } from "./shopee-api";
+import { ehLinkPromobit, resolverLinkPromobit } from "./promobit-link";
 
 const jaTentadas = new Set<string>();
 /** Tentativa vale por oferta + tags salvas: trocou/salvou a tag, tenta de novo. */
@@ -14,7 +15,7 @@ function chave(ofertaId: string, marcaId: string): string {
   return `${ofertaId}|${m ? Object.values(m).join("|") : ""}`;
 }
 
-const AGREGADOR = /^https?:\/\/([a-z0-9-]+\.)*(promobit|pechinchou)\.com\.br\//i;
+const PECHINCHOU = /^https?:\/\/([a-z0-9-]+\.)*pechinchou\.com\.br\//i;
 
 /**
  * Ofertas que cairam em "Sem link oficial de loja" (encurtador novo, vitrine do ML, link de outro
@@ -45,6 +46,7 @@ export async function religarLinksSemLoja(): Promise<{ religadas: number; tentad
     .filter((c) => !jaTentadas.has(chave(c.id, c.marca_id)))
     .slice(0, 15);
 
+  let promobitNaRodada = 0;
   const marcaPorId = db.prepare("SELECT * FROM marcas WHERE id = ?");
   const primeiraMarca = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1");
   const atualizar = db.prepare("UPDATE ofertas SET url_original = ?, url_afiliado = ?, loja = ? WHERE id = ?");
@@ -62,16 +64,20 @@ export async function religarLinksSemLoja(): Promise<{ religadas: number; tentad
     let loja = "";
     for (const origem of [c.url_original, c.url_afiliado]) {
       if (!origem || !/^https?:\/\//i.test(origem)) continue;
-      // Agregador (Promobit/Pechinchou) bloqueia quem abre muitas paginas: a coleta dele cuida disso
-      if (AGREGADOR.test(origem)) continue;
-      const exp = await desencurtarUrl(origem);
+      // Pechinchou bloqueia quem abre muitas paginas: a coleta dele cuida disso.
+      // Promobit tem conversor proprio (sessao + ritmo), no maximo 3 por rodada.
+      if (PECHINCHOU.test(origem)) continue;
+      if (ehLinkPromobit(origem) && promobitNaRodada >= 3) continue;
+      const exp = ehLinkPromobit(origem)
+        ? (promobitNaRodada++, (await resolverLinkPromobit(origem)) || "")
+        : await desencurtarUrl(origem);
       if (chegouNaLoja(exp)) {
         loja = exp;
         break;
       }
     }
     // Ultima chance: os links do texto original da mensagem (pode ter mais de um)
-    if (!loja && c.texto && !AGREGADOR.test(c.url_original)) {
+    if (!loja && c.texto && !PECHINCHOU.test(c.url_original)) {
       const r = await urlDaLojaNaMensagem(c.texto);
       if (chegouNaLoja(r.expandida)) loja = r.expandida;
     }

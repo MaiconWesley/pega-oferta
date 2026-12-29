@@ -128,11 +128,14 @@ export async function linkDaLojaNoDestino(url: string, jid: string, nome: string
   }
 }
 
-/** O link da oferta como ele sai nesse destino, ja curto se o link proprio estiver ligado. */
+/**
+ * O link da oferta como ele sai nesse destino: sempre pelo site (link curto), em qualquer
+ * canal, Instagram incluido (post comum leva o link na legenda; story aponta pra bio,
+ * que tambem usa o link curto). `rede` fica so para quem chama nao mudar.
+ */
 export async function linkDoDestino(oferta: Pick<Oferta, "id" | "url_afiliado">, jid: string, nome: string, rede = ""): Promise<string> {
+  void rede;
   const daLoja = semNomeDoProduto(await linkDaLojaNoDestino(oferta.url_afiliado, jid, nome));
-  // Story do Instagram nao tem link clicavel: quem clica vem pelo link na bio
-  if (rede === "instagram") return daLoja;
   return encurtarSeLigado(oferta.id, jid, daLoja);
 }
 

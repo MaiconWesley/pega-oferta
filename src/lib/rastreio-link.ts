@@ -105,11 +105,27 @@ export function semNomeDoProduto(url: string): string {
 
 // ---------- Link proprio (link curto que conta clique) ----------
 
-/** Lojas que aceitam passar pelo link curto. A Amazon nunca: ela tira a comissao de compra redirecionada. */
-export const LOJAS_LINK_PROPRIO = ["shopee", "aliexpress", "mercadolivre", "awin"] as const;
+/**
+ * Todas as marcas integradas passam pelo link curto (decisao do usuario em 29/12/2026,
+ * Amazon incluida mesmo com o risco de ela cortar comissao de compra redirecionada).
+ */
+export const LOJAS_LINK_PROPRIO = [
+  "amazon",
+  "shopee",
+  "aliexpress",
+  "mercadolivre",
+  "awin",
+  "boticario",
+  "natura",
+  "magalu",
+  "jequiti",
+  "shein",
+  "tiktok",
+  "kwai",
+] as const;
 export type LojaLinkProprio = (typeof LOJAS_LINK_PROPRIO)[number];
 
-export function lojaDoLink(url: string): LojaLinkProprio | "amazon" | null {
+export function lojaDoLink(url: string): LojaLinkProprio | null {
   let host = "";
   try {
     host = new URL(url).hostname.toLowerCase();
@@ -117,10 +133,20 @@ export function lojaDoLink(url: string): LojaLinkProprio | "amazon" | null {
     return null;
   }
   if (/(^|\.)(amazon\.[a-z.]+|amzn\.to|amzn\.com|a\.co)$/.test(host)) return "amazon";
-  if (/(^|\.)shopee\.com\.br$|(^|\.)shope\.ee$/.test(host)) return "shopee";
-  if (/(^|\.)aliexpress\.(com|us)$|(^|\.)a\.aliexpress\.com$/.test(host)) return "aliexpress";
+  if (/(^|\.)shopee\.[a-z.]+$|(^|\.)(shope\.ee|shp\.ee)$/.test(host)) return "shopee";
+  if (/(^|\.)aliexpress\.[a-z.]+$/.test(host)) return "aliexpress";
   if (/(^|\.)mercadoli(vre|bre)\.[a-z.]+$|(^|\.)meli\.la$/.test(host)) return "mercadolivre";
-  if (/(^|\.)awin1\.com$/.test(host)) return "awin";
+  if (/(^|\.)(awin1\.com|tidd\.ly)$/.test(host)) return "awin";
+  if (
+    /(^|\.)(boticario|oboticario|eudora|quemdisseberenice|qdb|belezanaweb|vult|trussprofessional|grupoboticario)\.com\.br$|(^|\.)ouiparis\.com$/.test(host)
+  )
+    return "boticario";
+  if (/(^|\.)(natura\.com\.br|natura\.com|avon\.com\.br|avon\.com)$/.test(host)) return "natura";
+  if (/(^|\.)(magazineluiza\.com\.br|magazinevoce\.com\.br|magalu\.com\.br|magalu\.com)$/.test(host)) return "magalu";
+  if (/(^|\.)jequiti\.com\.br$/.test(host)) return "jequiti";
+  if (/(^|\.)shein\.[a-z.]+$/.test(host)) return "shein";
+  if (/(^|\.)tiktok\.[a-z.]+$/.test(host)) return "tiktok";
+  if (/(^|\.)(kwai\.[a-z.]+|kw\.ai)$/.test(host)) return "kwai";
   return null;
 }
 
