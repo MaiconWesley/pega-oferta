@@ -8,6 +8,7 @@ import { fetchSeguro } from "./rede-segura";
 import { extrairMetadadosUrl } from "./scraper-og";
 import { credenciaisShopee, precoProdutoShopee } from "./shopee-api";
 import { julgar, passaSozinha, resumirHistorico, type Motivo, type Rigor, type Veredito } from "./veredito";
+import { ehFonteCsv } from "./fontes-csv";
 
 export interface PassoDoLink {
   nome: string;
@@ -66,7 +67,12 @@ export function salvarRigor(rigor: Rigor) {
   const db = getDbQuebra();
   db.prepare("INSERT INTO configuracoes (chave, valor) VALUES ('quebra_rigor', ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(rigor);
   for (const v of ["boa", "sem_conferir", "duvidosa", "lixo"] as Veredito[]) {
-    db.prepare("UPDATE quebra SET passa = ? WHERE veredito = ? AND decisao = ''").run(Number(passaSozinha(v, rigor)), v);
+    // CSV do usuario nao volta a ficar segurado por mudanca de regua
+    db.prepare(`UPDATE quebra SET passa = ? WHERE veredito = ? AND decisao = ''
+      AND oferta_id NOT IN (SELECT o.id FROM ofertas o JOIN fontes f ON f.id = o.fonte_id
+        WHERE f.tipo = 'csv' OR f.url LIKE '%.csv%' OR f.url LIKE '%drive.google.com/file/d/%'
+           OR f.url LIKE '%docs.google.com/spreadsheets/d/%' OR f.url LIKE '%drive.usercontent.google.com/download%')`)
+      .run(Number(passaSozinha(v, rigor)), v);
   }
   tirarDaFilaAsSeguras();
 }
@@ -170,6 +176,15 @@ function nomeDaOrigem(o: Pick<Oferta, "fonte_id" | "origem_label">): string {
   return fonte || o.origem_label || "Sem origem";
 }
 
+/** Veio de fonte CSV (arquivo do usuario): nao e lixo e entra na fila de postagem. */
+export function veioDoCsv(o: Pick<Oferta, "fonte_id">): boolean {
+  if (!o.fonte_id) return false;
+  const f = getDbQuebra().prepare("SELECT tipo, url FROM fontes WHERE id = ?").get(o.fonte_id) as
+    | { tipo: string; url: string }
+    | undefined;
+  return ehFonteCsv(f);
+}
+
 /** Do link que chegou ate o seu, um pedaco por site. */
 export function montarCaminho(o: Pick<Oferta, "url_original" | "url_afiliado">, origem: string): PassoDoLink[] {
   const passos: PassoDoLink[] = [{ nome: origem, tipo: "origem", tag: "" }];
@@ -259,7 +274,14 @@ export async function quebrar(ofertaId: string): Promise<LinhaQuebra | null> {
   }
   // Loja que so estava ocupada merece outra chance; a que nunca deixa ler, nao
   const tentarDeNovo = !leu && !semLink && !porQueNaoLe(detectarLoja(o.url_original)) && tentativas < TENTATIVAS;
-  const passa = antes.decisao === "liberada" ? 1 : antes.decisao === "fora" ? 0 : Number(passaSozinha(j.veredito, lerRigor()));
+  // Fonte CSV e escolha do usuario: nunca vira lixo nem fica segurada; entra na fila.
+  // So a decisao manual "fora" tira da fila. O julgamento continua guardado nos motivos.
+  const doCsv = veioDoCsv(o);
+  const veredito: Veredito = doCsv && j.veredito === "lixo" ? "sem_conferir" : j.veredito;
+  const motivos = doCsv
+    ? [{ tom: "bom" as const, texto: "Veio do seu CSV: entra na fila, sem virar lixo" }, ...j.motivos.filter((m) => m.texto)]
+    : j.motivos.filter((m) => m.texto);
+  const passa = antes.decisao === "fora" ? 0 : doCsv || antes.decisao === "liberada" ? 1 : Number(passaSozinha(j.veredito, lerRigor()));
   const antigos = lerLista<PassoDoLink>(antes.caminho);
   const caminho = antigos.length ? antigos : montarCaminho(o, nomeDaOrigem(o));
   if (antigos.length) caminho[caminho.length - 1] = montarCaminho(o, "").at(-1)!;
@@ -273,9 +295,9 @@ export async function quebrar(ofertaId: string): Promise<LinhaQuebra | null> {
        ia = CASE WHEN motivos = ? THEN ia ELSE '' END WHERE oferta_id = ?`
   ).run(
     chaveDoProduto(o),
-    j.veredito,
+    veredito,
     passa,
-    JSON.stringify(j.motivos.filter((m) => m.texto)),
+    JSON.stringify(motivos),
     JSON.stringify(caminho),
     leitura.preco,
     Number(leitura.estado === "lida"),
@@ -289,13 +311,13 @@ export async function quebrar(ofertaId: string): Promise<LinhaQuebra | null> {
     agora,
     tentarDeNovo ? new Date(Date.now() + RELER_MS).toISOString() : "",
     tentativas,
-    JSON.stringify(j.motivos.filter((m) => m.texto)),
+    JSON.stringify(motivos),
     o.id
   );
   if (!antes.veredito) {
     db.prepare(
-      `INSERT INTO quebra_fontes (origem, dia, ${j.veredito}) VALUES (?, ?, 1)
-       ON CONFLICT(origem, dia) DO UPDATE SET ${j.veredito} = ${j.veredito} + 1`
+      `INSERT INTO quebra_fontes (origem, dia, ${veredito}) VALUES (?, ?, 1)
+       ON CONFLICT(origem, dia) DO UPDATE SET ${veredito} = ${veredito} + 1`
     ).run(nomeDaOrigem(o), agora.slice(0, 10));
   }
   if (!passa) tirarDaFilaAsSeguras(o.id);
@@ -370,7 +392,9 @@ export async function rodadaDaQuebra(): Promise<number> {
         } catch (e) {
           // Falha nossa nao pode prender a oferta para sempre
           console.error("[quebra]", e);
-          db.prepare("UPDATE quebra SET veredito = 'sem_conferir', passa = COALESCE(passa, ?), proxima_em = '' WHERE oferta_id = ?").run(Number(passaSozinha("sem_conferir", lerRigor())), id);
+          const f = db.prepare("SELECT fonte_id FROM ofertas WHERE id = ?").get(id) as { fonte_id: string } | undefined;
+          const passaErro = f && veioDoCsv(f) ? 1 : Number(passaSozinha("sem_conferir", lerRigor()));
+          db.prepare("UPDATE quebra SET veredito = 'sem_conferir', passa = ?, proxima_em = '' WHERE oferta_id = ? AND decisao != 'fora'").run(passaErro, id);
         }
         feitas++;
       }
@@ -392,6 +416,8 @@ export async function conferirAntesDeSair(ofertaId: string): Promise<string> {
   // Acabou de ser colada: espera a primeira conferencia, que poe o preco da loja
   if (!q.veredito) await quebrar(ofertaId);
   if (q.decisao === "liberada") return "";
+  const fonte = db.prepare("SELECT fonte_id FROM ofertas WHERE id = ?").get(ofertaId) as { fonte_id: string } | undefined;
+  if (fonte && veioDoCsv(fonte)) return "";
   const o = db.prepare("SELECT url_original FROM ofertas WHERE id = ?").get(ofertaId) as { url_original: string } | undefined;
   if (!o || porQueNaoLe(detectarLoja(o.url_original))) return "";
   if (q.lida_em && Date.now() - Date.parse(q.lida_em) < VALE_POR_MS) return "";
@@ -431,7 +457,15 @@ export function decidir(ofertaId: string, decisao: "liberada" | "fora" | "") {
   const db = getDbQuebra();
   const q = db.prepare("SELECT veredito FROM quebra WHERE oferta_id = ?").get(ofertaId) as { veredito: Veredito | "" } | undefined;
   if (!q) return false;
-  const passa = decisao === "liberada" ? 1 : decisao === "fora" ? 0 : q.veredito ? Number(passaSozinha(q.veredito, lerRigor())) : null;
+  const oferta = db.prepare("SELECT fonte_id FROM ofertas WHERE id = ?").get(ofertaId) as { fonte_id: string } | undefined;
+  const passa =
+    decisao === "liberada" || (decisao === "" && oferta && veioDoCsv(oferta))
+      ? 1
+      : decisao === "fora"
+        ? 0
+        : q.veredito
+          ? Number(passaSozinha(q.veredito, lerRigor()))
+          : null;
   db.prepare("UPDATE quebra SET decisao = ?, passa = ? WHERE oferta_id = ?").run(decisao, passa, ofertaId);
   if (passa !== 1) tirarDaFilaAsSeguras(ofertaId);
   return true;

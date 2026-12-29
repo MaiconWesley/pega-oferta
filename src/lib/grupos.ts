@@ -12,6 +12,7 @@ import { oQueEstaSeguro } from "./pausas";
 import { lerRegrasRedes, type RegrasRedes } from "./regras-redes";
 import { guardarBotAntigo, lerRegrasTelegram } from "./telegram";
 import { detectarLoja, ehLojaOficial, linkDeLojaOficial, type LojaOficial } from "./afiliado";
+import { ehFonteCsv } from "./fontes-csv";
 import { formatarMensagemOferta } from "./parser";
 
 /** manual: a fila do grupo enche sozinha e voce manda. auto: manda sozinho no ritmo do grupo. */
@@ -135,6 +136,18 @@ export function getDbGrupos() {
     db.exec(`UPDATE quebra SET passa = 0 WHERE veredito = 'sem_conferir' AND decisao = '' AND passa = 1;
       DELETE FROM grupo_esteira WHERE status = 'fila' AND manual = 0 AND oferta_id IN (SELECT oferta_id FROM quebra WHERE passa = 0);
       INSERT INTO configuracoes (chave, valor) VALUES ('quebra_rigor', 'boas');`);
+  }
+  // CSV nao e lixo: resgata uma vez o que ja tinha sido marcado lixo/segurado/descartado
+  // (ultimos 7 dias, sem mexer em decisao manual) para a triagem por na fila.
+  if (!db.prepare("SELECT 1 FROM configuracoes WHERE chave = 'csv_nao_e_lixo_v1'").get()) {
+    const csvRecente = `SELECT o.id FROM ofertas o JOIN fontes f ON f.id = o.fonte_id
+      WHERE (f.tipo = 'csv' OR f.url LIKE '%.csv%' OR f.url LIKE '%drive.google.com/file/d/%'
+         OR f.url LIKE '%docs.google.com/spreadsheets/d/%' OR f.url LIKE '%drive.usercontent.google.com/download%')
+        AND o.status IN ('nova', 'aprovada') AND o.criado_em >= datetime('now', '-7 days')`;
+    db.exec(`UPDATE quebra SET veredito = CASE WHEN veredito = 'lixo' THEN 'sem_conferir' ELSE veredito END, passa = 1
+               WHERE decisao != 'fora' AND oferta_id IN (${csvRecente});
+             DELETE FROM grupo_esteira WHERE manual = 0 AND status = 'descartada' AND oferta_id IN (${csvRecente});
+             INSERT INTO configuracoes (chave, valor) VALUES ('csv_nao_e_lixo_v1', 'true');`);
   }
   // Modos antigos ("com seguranca" / "total") viram automatico, com os mesmos ajustes
   db.exec("UPDATE grupos_auto SET modo = 'auto' WHERE modo IN ('seguro', 'total')");
@@ -463,6 +476,8 @@ interface OfertaTriagem {
   cupom: string;
   url_afiliado: string;
   nichos: string | null;
+  fonte_tipo?: string | null;
+  fonte_url?: string | null;
 }
 
 
@@ -482,6 +497,8 @@ export function ehDestinoRede(jid: string) {
 export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem, regras?: RegrasRedes, notaDe?: ReturnType<typeof abrirNotas>): string | null {
   const loja = detectarLoja(o.url_afiliado || "");
   if (!linkDeLojaOficial(o.url_afiliado)) return MOTIVO_SEM_LINK;
+  // Fonte CSV e escolha do usuario: entra na fila sem desconto/nota/nicho/loja barrando.
+  if (ehFonteCsv({ tipo: o.fonte_tipo, url: o.fonte_url })) return null;
   if (g.lojas.length && !(g.lojas as string[]).includes(loja)) return `${NOME_LOJA[loja] || loja} desmarcada no grupo`;
   if (g.nichos.length) {
     const daOferta = (o.nichos || "").split(",").filter(Boolean);
@@ -541,8 +558,9 @@ export function triarGrupo(jid: string, soEstas?: string[]): { fila: number; des
   classificarOfertasPendentes();
   const novas = db
     .prepare(
-      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.imagem_url, o.desconto_pct, o.cupom, o.url_afiliado, o.nichos
-       FROM ofertas o
+      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.imagem_url, o.desconto_pct, o.cupom, o.url_afiliado, o.nichos,
+              f.tipo AS fonte_tipo, f.url AS fonte_url
+       FROM ofertas o LEFT JOIN fontes f ON f.id = o.fonte_id
        WHERE o.exemplo = 0 AND o.status != 'descartada' AND o.criado_em >= ? AND ${PASSOU_NA_QUEBRA}
          AND NOT EXISTS (SELECT 1 FROM grupo_esteira x WHERE x.jid = ? AND x.oferta_id = o.id)
          ${soEstas ? "AND o.id IN (SELECT value FROM json_each(?))" : ""}`

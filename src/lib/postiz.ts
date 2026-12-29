@@ -8,9 +8,10 @@
 import { gravarChave, lerChave, type Oferta } from "./db";
 import { REDES_BUFFER } from "./buffer";
 import { gerarArteStory } from "./arte-story";
+import { baixarImagemPostagem } from "./imagem-postagem";
 import { textoParaRede } from "./texto-redes";
 import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
-import { EnderecoBloqueado, fetchConexao, fetchSeguro } from "./rede-segura";
+import { EnderecoBloqueado, fetchConexao } from "./rede-segura";
 import { mascararSegredo } from "./segredo-interno";
 
 const CHAVE_ENDPOINT = "postiz_endpoint";
@@ -159,17 +160,8 @@ async function subirImagemPostiz(bytes: Buffer): Promise<{ id: string; path: str
   return r;
 }
 
-async function bytesDaFoto(url: string): Promise<Buffer | null> {
-  if (!/^https:\/\//i.test(url || "")) return null;
-  try {
-    const res = await fetchSeguro(url, { signal: AbortSignal.timeout(15_000), headers: { Accept: "image/*" } });
-    if (!res.ok || !/^image\//i.test(res.headers.get("content-type") || "")) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    return buf.length > 0 && buf.length <= 15 * 1024 * 1024 ? buf : null;
-  } catch {
-    return null;
-  }
-}
+// Foto crua a rede corta para caber no feed; ajustada (quadrada, inteira) nao corta.
+const bytesDaFoto = baixarImagemPostagem;
 
 /** Publica a oferta agora no canal do Postiz. A rede vem da esteira (salva quando o canal foi ligado). */
 export async function publicarOfertaNoPostiz(

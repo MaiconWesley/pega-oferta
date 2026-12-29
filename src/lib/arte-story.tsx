@@ -224,7 +224,7 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
         }}
       >
         {foto ? (
-          <img src={foto} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} alt="" />
+          <img src={foto} style={{ width: "100%", height: "100%", objectFit: "contain" }} alt="" />
         ) : (
           <div style={{ fontSize: 44, color: "#857e75" }}>{LOJAS[oferta.loja] || "Oferta"}</div>
         )}
@@ -278,7 +278,7 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
     </div>
   ) : null;
   const fotoOuLoja = foto ? (
-    <img src={foto} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} alt="" />
+    <img src={foto} style={{ width: "100%", height: "100%", objectFit: "contain" }} alt="" />
   ) : (
     <div style={{ fontSize: 44, color: "#857e75" }}>{LOJAS[oferta.loja] || "Oferta"}</div>
   );
@@ -380,6 +380,7 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
             alignItems: "center",
             justifyContent: "center",
             padding: 90,
+            overflow: "hidden",
             border: `12px solid ${modelo.cor}`,
           }}
         >

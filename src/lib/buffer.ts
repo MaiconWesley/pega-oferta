@@ -5,6 +5,7 @@
  */
 import { getDb, type Oferta } from "./db";
 import { gerarArteStory } from "./arte-story";
+import { baixarImagemPostagem } from "./imagem-postagem";
 import { textoParaRede } from "./texto-redes";
 import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
 
@@ -274,7 +275,11 @@ export async function publicarOfertaNoBuffer(
       input.metadata = { instagram: { type: "story", shouldShareToFeed: false } };
     } else {
       input.text = textoParaRede(rede, oferta, mensagem);
-      if (/^https:\/\//i.test(oferta.imagem_url || "")) input.assets = [{ image: { url: oferta.imagem_url } }];
+      // Foto ajustada (quadrada, inteira): a URL crua a rede corta para caber no feed.
+      // Se baixar/ajustar falhar, volta para a URL como era antes.
+      const foto = await baixarImagemPostagem(oferta.imagem_url).catch(() => null);
+      if (foto) input.assets = [{ image: { id: await subirImagem(conta, foto) } }];
+      else if (/^https:\/\//i.test(oferta.imagem_url || "")) input.assets = [{ image: { url: oferta.imagem_url } }];
       if (rede === "facebook") input.metadata = { facebook: { type: "post" } };
     }
 

@@ -40,8 +40,10 @@ export function previaDasRegras(regras: RegrasRedes): PreviaRegras {
   const desde = new Date(Date.now() - 3 * 86_400_000).toISOString();
   const ofertas = getDb()
     .prepare(
-      `SELECT id, titulo, loja, preco, preco_antigo, imagem_url, desconto_pct, cupom, url_afiliado, nichos
-       FROM ofertas WHERE exemplo = 0 AND status != 'descartada' AND criado_em >= ? ORDER BY criado_em DESC LIMIT 1500`
+      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.imagem_url, o.desconto_pct, o.cupom, o.url_afiliado, o.nichos,
+              f.tipo AS fonte_tipo, f.url AS fonte_url
+       FROM ofertas o LEFT JOIN fontes f ON f.id = o.fonte_id
+       WHERE o.exemplo = 0 AND o.status != 'descartada' AND o.criado_em >= ? ORDER BY o.criado_em DESC LIMIT 1500`
     )
     .all(desde) as unknown as Array<{
     id: string;

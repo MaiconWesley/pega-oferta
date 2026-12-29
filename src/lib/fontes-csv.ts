@@ -93,6 +93,11 @@ export function ofertasDoCsv(texto: string): OfertaCsv[] {
  * (expandir, loja oficial, tag do usuario). So preserva como veio quando a fonte foi
  * marcada csv_preservar_link (CSV alimentado pela propria API de afiliados do usuario).
  */
+/** A fonte e um CSV (tipo csv ou link de arquivo CSV/Drive/Sheets cadastrado como RSS)? */
+export function ehFonteCsv(fonte: { tipo?: string | null; url?: string | null } | null | undefined): boolean {
+  return Boolean(fonte && (fonte.tipo === "csv" || ehUrlCsv(fonte.url)));
+}
+
 export function linkCsvPreservado(fonte: { csv_preservar_link?: number | null }): boolean {
   return fonte.csv_preservar_link === 1;
 }
