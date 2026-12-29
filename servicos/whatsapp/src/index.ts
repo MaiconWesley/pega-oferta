@@ -44,8 +44,25 @@ process.umask(0o077);
 const HOST = process.env.WHATSAPP_HOST || "127.0.0.1";
 const PORT = Number(process.env.WHATSAPP_PORT) || 4320;
 const APP_URL = (process.env.APP_URL || "http://127.0.0.1:3000").replace(/\/+$/, "");
-const ESPELHO_FILE = path.resolve(process.cwd(), ".espelho.json");
-const INSTANCIAS_FILE = path.resolve(process.cwd(), ".instancias.json");
+/**
+ * Onde moram sessao/espelho/instancias. No container (PEGA_DADOS_DIR definido, volume
+ * persistente) vao para dados/whatsapp: na imagem elas sumiam a cada redeploy e o QR
+ * tinha que ser lido de novo. No computador da pessoa, sem a variavel, fica como sempre
+ * foi (pasta do servico), para nao perder a sessao ja conectada.
+ */
+function dirWhatsapp(): string {
+  const explicito = (process.env.PEGA_WHATSAPP_DIR || "").trim();
+  const dir = explicito
+    ? path.resolve(explicito)
+    : process.env.PEGA_DADOS_DIR
+      ? path.join(dirDados(), "whatsapp")
+      : process.cwd();
+  fsSync.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+const DIR_WHATSAPP = dirWhatsapp();
+const ESPELHO_FILE = path.join(DIR_WHATSAPP, ".espelho.json");
+const INSTANCIAS_FILE = path.join(DIR_WHATSAPP, ".instancias.json");
 const CACHE_GRUPOS_TTL_MS = 5 * 60_000;
 
 /**
@@ -174,8 +191,8 @@ function lembrarId(conjunto: Set<string>, id: string) {
 
 function dirDaInstancia(id: string): string {
   return id === "principal"
-    ? path.resolve(process.cwd(), ".sessao")
-    : path.resolve(process.cwd(), `.sessao-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`);
+    ? path.join(DIR_WHATSAPP, ".sessao")
+    : path.join(DIR_WHATSAPP, `.sessao-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`);
 }
 
 function criarRegistroInstancia(id: string, nome?: string): InstanciaWa {

@@ -94,7 +94,10 @@ const pronto = !desenvolvimento && montarSePreciso();
 if (!desenvolvimento && !pronto) console.log("[tudo] Nao deu para preparar o painel. Subindo no modo de desenvolvimento, que e mais lento.");
 
 console.log(`[tudo] Subindo pega-oferta${pronto ? "" : " (desenvolvimento)"}: painel + WhatsApp...`);
-subir("web", process.execPath, [path.join(raiz, "node_modules", "next", "dist", "bin", "next"), pronto ? "start" : "dev", "-H", "127.0.0.1"], raiz, pronto ? PAINEL : "");
+// No computador da pessoa o painel so escuta local; no container (Coolify/Docker) o proxy
+// precisa alcancar o painel, entao o Dockerfile define PEGA_HOST=0.0.0.0.
+const hostPainel = (process.env.PEGA_HOST || "127.0.0.1").trim() || "127.0.0.1";
+subir("web", process.execPath, [path.join(raiz, "node_modules", "next", "dist", "bin", "next"), pronto ? "start" : "dev", "-H", hostPainel], raiz, pronto ? PAINEL : "");
 
 // No Mac, o computador dormindo derruba o WhatsApp e para tudo. Enquanto o pega estiver rodando,
 // o caffeinate impede o Mac de dormir sozinho (a tela ainda apaga). PEGA_DEIXAR_DORMIR=1 desliga.

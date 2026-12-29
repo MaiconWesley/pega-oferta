@@ -34,7 +34,7 @@ interface Marca {
 }
 
 const PORTAIS_BOTICARIO_UI = [
-  { campo: "boticario_oboticario", nome: "O Boticário", host: "boticario.com.br", exemplo: "Cole um link seu gerado no Boticário" },
+  { campo: "boticario_oboticario", nome: "O Boticário / Minha Loja", host: "boticario.com.br", exemplo: "Cole um link seu do Boticário ou da sua loja (minhaloja.grupoboticario.com.br/sua-loja/produto/...)" },
   { campo: "boticario_eudora", nome: "Eudora", host: "eudora.com.br", exemplo: "Cole um link seu gerado na Eudora" },
   { campo: "boticario_qdb", nome: "Quem Disse, Berenice?", host: "quemdisseberenice.com.br", exemplo: "Cole um link seu gerado na Quem Disse, Berenice?" },
   { campo: "boticario_belezanaweb", nome: "Beleza na Web", host: "belezanaweb.com.br", exemplo: "Cole um link seu gerado na Beleza na Web" },
@@ -49,8 +49,8 @@ function campoBoticarioDoLink(hostname: string, ued = ""): CampoPortalBoticario 
   const host = (hostname || "").toLowerCase();
   const destino = (ued || "").toLowerCase();
   const bate = (d: string) => host === d || host.endsWith(`.${d}`) || destino.includes(d);
-  if (bate("awin1.com") && !/(boticario|eudora|quemdisse|qdb|belezanaweb|vult|ouiparis|truss)/.test(destino)) return null;
-  if (/(^|\.)(boticario|oboticario)\.com\.br$/.test(host) || /(boticario|oboticario)\.com\.br/.test(destino)) return "boticario_oboticario";
+  if (bate("awin1.com") && !/(boticario|grupoboticario|eudora|quemdisse|qdb|belezanaweb|vult|ouiparis|truss)/.test(destino)) return null;
+  if (/(^|\.)(boticario|oboticario|grupoboticario)\.com\.br$/.test(host) || /(boticario|oboticario|grupoboticario)\.com\.br/.test(destino)) return "boticario_oboticario";
   if (/(^|\.)eudora\.com\.br$/.test(host) || /eudora\.com\.br/.test(destino)) return "boticario_eudora";
   if (/(^|\.)(quemdisseberenice|qdb)\.com\.br$/.test(host) || /(quemdisseberenice|qdb)\.com\.br/.test(destino)) return "boticario_qdb";
   if (/(^|\.)belezanaweb\.com\.br$/.test(host) || /belezanaweb\.com\.br/.test(destino)) return "boticario_belezanaweb";
