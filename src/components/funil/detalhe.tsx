@@ -7,6 +7,7 @@ import { Folha } from "@/components/galpao/folha";
 import { GeradorCardModal } from "@/components/gerador-card";
 import { MarcaCanal } from "@/components/marca-canal";
 import { NotaAberta } from "@/components/ofertas/nota";
+import { MolduraDaOferta } from "@/components/ofertas/moldura-oferta";
 import type { NotaCompleta } from "@/lib/curadoria";
 import type { FichaLoja } from "@/lib/leitura-loja";
 import { CANAIS, canalDoDestino, ehCanalDoZap, type Canal } from "@/lib/canais";
@@ -104,6 +105,8 @@ export function DetalheOferta({ id, canais, aoFechar, aoMudar, avisar }: { id: s
             </header>
 
             <NotaAberta n={dados!.nota} ficha={dados!.ficha} />
+
+            <MolduraDaOferta ofertaId={o.id} avisar={avisar} />
 
             <div className="dt-canais">
               {CANAIS.map((c) => {

@@ -6,9 +6,9 @@ const ITENS = [
   {
     icone: Smartphone,
     nome: "App Android Lançar Oferta",
-    versao: "v1.0.0",
+    versao: "v1.0.1",
     serve:
-      "No celular, cole o link de um produto e envie direto pro começo da fila de postagem deste painel. Também recebe link pelo Compartilhar de outros apps.",
+      "No celular, cole o link de um produto e envie direto pro começo da fila de postagem deste painel, com aviso de confirmação quando o produto é enviado. Também recebe link pelo Compartilhar de outros apps.",
     href: "/api/download/lancar-oferta.apk",
     arquivo: "lancar-oferta.apk",
     passos: [

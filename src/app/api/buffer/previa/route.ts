@@ -1,6 +1,7 @@
 import { lerCorpo } from "@/lib/corpo";
 import { getDb, type Oferta } from "@/lib/db";
 import { gerarArte, lerModeloArte, validarModelo } from "@/lib/arte-story";
+import { lerMolduras, resolverMoldura } from "@/lib/moldura";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,12 @@ export async function POST(req: Request) {
   ) as Oferta | undefined;
 
   try {
-    const jpeg = await gerarArte(oferta || EXEMPLO, r.modelo, body.formato === "post" ? "post" : "story");
+    const moldura = oferta
+      ? resolverMoldura(oferta)
+      : lerMolduras().padrao.ligada
+        ? { perfil: lerMolduras().padrao, qual: "padrao" as const, relampago: lerMolduras().padrao.relampago, manual: false }
+        : null;
+    const jpeg = await gerarArte(oferta || EXEMPLO, r.modelo, body.formato === "post" ? "post" : "story", false, moldura);
     return new Response(new Uint8Array(jpeg), {
       headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" },
     });

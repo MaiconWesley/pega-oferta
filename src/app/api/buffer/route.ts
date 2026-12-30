@@ -13,6 +13,7 @@ import {
 import { lerRegrasRedes } from "@/lib/regras-redes";
 import { aplicarRegrasNoCanal } from "@/lib/regras-redes-canais";
 import { lerModeloArte, salvarModeloArte, validarModelo } from "@/lib/arte-story";
+import { lerMolduras, salvarMolduras, validarMolduras } from "@/lib/moldura";
 import { PREFIXO_BUFFER } from "@/lib/canais";
 import { adicionarGrupo, atualizarGrupo, listarGrupos, removerGrupo } from "@/lib/grupos";
 import { getConfigOperacao, getDb, type Marca, type Oferta } from "@/lib/db";
@@ -122,6 +123,7 @@ export async function GET(req: Request) {
     resumo: resumo(),
     exemplos: exemplos(),
     modelo: lerModeloArte(),
+    molduras: lerMolduras(),
     modo_teste: getConfigOperacao().modo_teste,
   });
 }
@@ -134,6 +136,7 @@ type Corpo = {
   canal_id?: string;
   canal_ids?: string[];
   modelo?: unknown;
+  molduras?: unknown;
 };
 
 /** Liga o canal na Esteira. Devolve o motivo quando nao da. */
@@ -192,6 +195,12 @@ export async function POST(req: Request) {
         const r = validarModelo(body.modelo);
         if ("erro" in r) return NextResponse.json({ erro: r.erro }, { status: 400 });
         salvarModeloArte(r.modelo);
+        break;
+      }
+      case "salvar_molduras": {
+        const r = validarMolduras(body.molduras);
+        if ("erro" in r) return NextResponse.json({ erro: r.erro }, { status: 400 });
+        salvarMolduras(r.molduras);
         break;
       }
       default:

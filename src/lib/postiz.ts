@@ -8,7 +8,7 @@
 import { gravarChave, lerChave, type Oferta } from "./db";
 import { REDES_BUFFER } from "./buffer";
 import { gerarArte, lerModeloArte, type FormatoArte } from "./arte-story";
-import { baixarImagemPostagem } from "./imagem-postagem";
+import { fotoPostagemDaOferta, resolverMoldura } from "./moldura";
 import { textoParaRede } from "./texto-redes";
 import { cifrarSegredoSeguro, decifrarSegredo } from "./cofre";
 import { EnderecoBloqueado, fetchConexao } from "./rede-segura";
@@ -160,8 +160,7 @@ async function subirImagemPostiz(bytes: Buffer): Promise<{ id: string; path: str
   return r;
 }
 
-// Foto crua a rede corta para caber no feed; ajustada (quadrada, inteira) nao corta.
-const bytesDaFoto = baixarImagemPostagem;
+// Foto crua a rede corta para caber no feed; ajustada (quadrada, inteira, emoldurada) nao corta.
 
 /** Publica a oferta agora no canal do Postiz. A rede vem da esteira (salva quando o canal foi ligado). */
 export async function publicarOfertaNoPostiz(
@@ -184,7 +183,7 @@ export async function publicarOfertaNoPostiz(
       const texto =
         formato === "story" ? oferta.titulo.slice(0, 200) : textoParaRede(rede, oferta, mensagem);
       // Sem imagem nao publica: foto que nao baixa/gera arte segura o post inteiro
-      const bytes = formato ? await gerarArte(oferta, modelo!, formato, true) : await bytesDaFoto(oferta.imagem_url);
+      const bytes = formato ? await gerarArte(oferta, modelo!, formato, true, resolverMoldura(oferta)) : await fotoPostagemDaOferta(oferta);
       if (!bytes) return { ok: false, detalhe: "Sem foto do produto para o post do Postiz. Não publicou sem imagem." };
       const imagem = [await subirImagemPostiz(bytes)];
       const settings: Record<string, unknown> = { __type: TIPO_POSTIZ[rede] || rede };

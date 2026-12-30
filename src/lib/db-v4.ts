@@ -59,6 +59,18 @@ export function getDbV4() {
   } catch {
     /* coluna ja existe */
   }
+  // Moldura manual por produto ('' = automatica) e foto emoldurada salva
+  for (const coluna of [
+    "moldura_manual TEXT NOT NULL DEFAULT ''",
+    "moldura_relampago INTEGER NOT NULL DEFAULT -1",
+    "moldura_foto TEXT NOT NULL DEFAULT ''",
+  ]) {
+    try {
+      db.exec(`ALTER TABLE ofertas ADD COLUMN ${coluna}`);
+    } catch {
+      /* coluna ja existe */
+    }
+  }
   db.exec("UPDATE ofertas SET origem_label = 'Exemplo' WHERE exemplo = 1 AND origem_label = ''");
   seedV4(db);
   inicializadoV4 = true;

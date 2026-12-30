@@ -19,6 +19,29 @@ export interface Modelo {
   formato: "story" | "post" | "ambos";
 }
 
+export type PosicaoLogoMoldura =
+  | "topo-esquerda"
+  | "topo-centro"
+  | "topo-direita"
+  | "base-esquerda"
+  | "base-centro"
+  | "base-direita";
+
+export interface PerfilMoldura {
+  ligada: boolean;
+  cor: string;
+  espessura: number;
+  logo_ligado: boolean;
+  logo: string;
+  logo_posicao: PosicaoLogoMoldura;
+  relampago: boolean;
+}
+
+export interface ConfigMolduras {
+  padrao: PerfilMoldura;
+  exclusiva: PerfilMoldura;
+}
+
 export interface Canal {
   id: string;
   nome: string;
@@ -73,6 +96,7 @@ export interface Estado {
   resumo: { hoje: number; erros_24h: number; total: number };
   exemplos: Exemplo[];
   modelo: Modelo;
+  molduras: ConfigMolduras;
   modo_teste: boolean;
 }
 

@@ -8,6 +8,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { getDb, type Oferta } from "./db";
+import { aplicarMoldura, type MolduraResolvida } from "./moldura";
 import { fetchSeguro } from "./rede-segura";
 
 export type PosicaoLogo = "esquerda" | "centro" | "direita";
@@ -179,7 +180,9 @@ export async function gerarArte(
   modelo: ModeloArte = lerModeloArte(),
   formato: FormatoArte = "story",
   /** Publicacao de verdade: arte sem a foto do produto nao sai. Previa nao exige. */
-  exigirFoto = false
+  exigirFoto = false,
+  /** Moldura resolvida da oferta: desenhada ao redor da arte pronta. */
+  moldura: MolduraResolvida | null = null
 ): Promise<Buffer> {
   const post = formato === "post";
   const altura = post ? 1350 : 1920;
@@ -459,7 +462,8 @@ export async function gerarArte(
     }).arrayBuffer()
   );
   // O Instagram so aceita JPEG
-  return sharp(png).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+  const jpeg = await sharp(png).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+  return moldura ? aplicarMoldura(jpeg, moldura.perfil, moldura.relampago) : jpeg;
 }
 
 /** Compatibilidade: arte do story. */

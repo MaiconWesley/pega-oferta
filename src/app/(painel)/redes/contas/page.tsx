@@ -1,22 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FlaskConical, KeyRound, Palette, Plus, SlidersHorizontal, Type } from "lucide-react";
+import { FlaskConical, Frame, KeyRound, Palette, Plus, SlidersHorizontal, Type } from "lucide-react";
 import { useAssunto } from "@/components/galpao/balcao";
 import { Folha } from "@/components/galpao/folha";
 import { AbaArte } from "@/components/redes/aba-arte";
 import { AbaCanais } from "@/components/redes/aba-canais";
+import { AbaMolduras } from "@/components/redes/aba-molduras";
 import { AbaContas, FormChave } from "@/components/redes/aba-contas";
 import { AbaPosts } from "@/components/redes/aba-posts";
 import { AbaRegras } from "@/components/redes/aba-regras";
 import { AbaTextos } from "@/components/redes/aba-textos";
-import { SeloRede, type Destino, type Estado, type Modelo } from "@/components/redes/comum";
+import { SeloRede, type ConfigMolduras, type Destino, type Estado, type Modelo } from "@/components/redes/comum";
 import { PostizSecao } from "@/components/redes/postiz";
 import { Aviso } from "@/components/ui/aviso";
 
 export default function OutrasRedesPage() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [modelo, setModelo] = useState<Modelo | null>(null);
+  const [molduras, setMolduras] = useState<ConfigMolduras | null>(null);
   const [escolhido, abrir] = useAssunto();
   const [ocupado, setOcupado] = useState("");
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -27,6 +29,7 @@ export default function OutrasRedesPage() {
   const aplicar = useCallback((d: Estado) => {
     setEstado(d);
     setModelo((atual) => atual ?? d.modelo);
+    setMolduras((atual) => atual ?? d.molduras);
   }, []);
 
   const carregar = useCallback(
@@ -57,6 +60,7 @@ export default function OutrasRedesPage() {
       }
       aplicar(d);
       if (nome === "salvar_modelo") setModelo(d.modelo);
+      if (nome === "salvar_molduras") setMolduras(d.molduras);
       setAviso({ ok: true, texto: sucesso });
       return true;
     } catch {
@@ -113,8 +117,8 @@ export default function OutrasRedesPage() {
   }
 
   const comErro = estado?.contas.filter((c) => c.erro).length || 0;
-  const NOMES: Record<string, string> = { canais: "Canais", arte: "Arte do Instagram (story e post)", textos: "Textos", regras: "Regras", contas: "Contas do Buffer", teste: "Modo teste" };
-  const aberto = estado && modelo && (estado.configurado || ["arte", "textos", "regras"].includes(escolhido)) && NOMES[escolhido] ? escolhido : "";
+  const NOMES: Record<string, string> = { canais: "Canais", arte: "Arte do Instagram (story e post)", molduras: "Molduras das fotos", textos: "Textos", regras: "Regras", contas: "Contas do Buffer", teste: "Modo teste" };
+  const aberto = estado && modelo && molduras && (estado.configurado || ["arte", "molduras", "textos", "regras"].includes(escolhido)) && NOMES[escolhido] ? escolhido : "";
   const porCanal = new Map(estado?.canais.map((c) => [c.id, c]));
 
   return (
@@ -140,6 +144,12 @@ export default function OutrasRedesPage() {
             <div className="botoes">
               <button type="button" className="fn-bot" onClick={() => abrir("arte")}>
                 <Palette className="h-4 w-4" /> Arte do Instagram
+              </button>
+              <button type="button" className="fn-bot" onClick={() => abrir("molduras")}>
+                <Frame className="h-4 w-4" /> Molduras
+              </button>
+              <button type="button" className="fn-bot" onClick={() => abrir("molduras")}>
+                <Frame className="h-4 w-4" /> {molduras && JSON.stringify(molduras) === JSON.stringify(estado.molduras) ? "Molduras" : "Molduras, falta salvar"}
               </button>
               <button type="button" className="fn-bot" onClick={() => abrir("textos")}>
                 <Type className="h-4 w-4" /> Textos
@@ -178,6 +188,9 @@ export default function OutrasRedesPage() {
               <button type="button" className="fn-bot" onClick={() => abrir("arte")}>
                 <Palette className="h-4 w-4" /> {JSON.stringify(modelo) === JSON.stringify(estado.modelo) ? "Arte do Instagram" : "Arte do Instagram, falta salvar"}
               </button>
+              <button type="button" className="fn-bot" onClick={() => abrir("molduras")}>
+                <Frame className="h-4 w-4" /> {molduras && JSON.stringify(molduras) === JSON.stringify(estado.molduras) ? "Molduras" : "Molduras, falta salvar"}
+              </button>
               <button type="button" className="fn-bot" onClick={() => abrir("textos")}>
                 <Type className="h-4 w-4" /> Textos
               </button>
@@ -196,8 +209,8 @@ export default function OutrasRedesPage() {
         )}
       </div>
 
-      {aberto && estado && modelo && (
-        <Folha titulo={NOMES[aberto]} larga={aberto === "arte" || aberto === "regras" || aberto === "canais"} fechar={() => abrir("")}>
+      {aberto && estado && modelo && molduras && (
+        <Folha titulo={NOMES[aberto]} larga={aberto === "arte" || aberto === "molduras" || aberto === "regras" || aberto === "canais"} fechar={() => abrir("")}>
           {aberto === "canais" ? (
             <>
               <AbaCanais estado={estado} acao={acao} ocupado={ocupado} ajustarDestino={ajustarDestino} />
@@ -209,6 +222,8 @@ export default function OutrasRedesPage() {
             </>
           ) : aberto === "arte" ? (
             <AbaArte estado={estado} modelo={modelo} setModelo={setModelo} acao={acao} ocupado={ocupado} avisar={(texto) => setAviso({ ok: false, texto })} />
+          ) : aberto === "molduras" ? (
+            <AbaMolduras estado={estado} molduras={molduras} setMolduras={setMolduras} acao={acao} ocupado={ocupado} avisar={(texto) => setAviso({ ok: false, texto })} />
           ) : aberto === "textos" ? (
             <AbaTextos estado={estado} />
           ) : aberto === "regras" ? (

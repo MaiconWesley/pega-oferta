@@ -77,6 +77,12 @@ export interface Oferta {
   exemplo: number;
   origem_label?: string;
   prioridade?: number;
+  /** Moldura manual do produto: '' automatica, 'nenhuma', 'padrao' ou 'exclusiva'. */
+  moldura_manual?: string;
+  /** Relampago manual do produto: -1 segue o perfil, 0 desligado, 1 ligado. */
+  moldura_relampago?: number;
+  /** Arquivo da foto emoldurada salva (dados/molduras), '' = nenhuma. */
+  moldura_foto?: string;
   texto_original: string;
   criado_em: string;
   enviada_em: string | null;
