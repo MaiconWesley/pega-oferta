@@ -346,3 +346,110 @@ async function resolverSemCache(url: string): Promise<string | null> {
   }
   return null;
 }
+
+// ---------- Verificador promoby.me: encurtador do Promobit dos grupos de WhatsApp ----------
+
+/** O link e do encurtador promoby.me (com ou sem https://)? */
+export function ehLinkPromoby(url: string): boolean {
+  const limpa = (url || "").trim();
+  const comEsquema = /^https?:\/\//i.test(limpa) ? limpa : `https://${limpa}`;
+  return /(^|\.)promoby\.me$/i.test(hostDe(comEsquema));
+}
+
+/** Destino ja confirmado nesta execucao: o mesmo promoby.me nao e testado de novo. */
+const destinosPromoby = new Map<string, string>();
+
+/**
+ * Verificador interno do promoby.me: testa o redirecionamento pulo a pulo (3xx lido na
+ * mao, mesmo ritmo anti-bloqueio do Promobit) e confirma o link oficial de destino.
+ * Se um pulo cair no promobit.com.br, entrega pro conversor dele (sessao/cookies/Referer).
+ * O destino confirmado volta pro fluxo normal de conversao de tag (tag do usuario).
+ * null = nao confirmou (403/429, pagina sem destino, link quebrado): quem chama segura
+ * a oferta, nunca posta o promoby.me como esta (a comissao seria do Promobit).
+ */
+export async function resolverLinkPromoby(url: string): Promise<string | null> {
+  const limpa = (url || "").trim();
+  if (!ehLinkPromoby(limpa)) return null;
+  const inicial = /^https?:\/\//i.test(limpa) ? limpa : `https://${limpa}`;
+  const guardado = destinosPromoby.get(inicial);
+  if (guardado) return guardado;
+  const destino = await testarRedirecionamentoPromoby(inicial);
+  if (destino && !ehLinkPromoby(destino)) {
+    if (destinosPromoby.size > 500) destinosPromoby.clear();
+    destinosPromoby.set(inicial, destino);
+    return destino;
+  }
+  return null;
+}
+
+async function testarRedirecionamentoPromoby(inicial: string): Promise<string | null> {
+  let atual = inicial;
+  const vistos = new Set<string>();
+  for (let pulo = 0; pulo <= 6; pulo++) {
+    if (vistos.has(atual)) return null;
+    vistos.add(atual);
+    // Cada pulo entra na mesma fila do Promobit: um por vez, com pausa (rajada = bloqueio)
+    const vez = filaLinksPromobit.then(async () => {
+      try {
+        const res = await fetchSeguro(atual, {
+          signal: AbortSignal.timeout(10_000),
+          redirect: "manual",
+          headers: cabecalhosPromobit("https://www.promobit.com.br/"),
+        });
+        guardarCookiesPromobit(res);
+        if (res.status === 403 || res.status === 429) {
+          await res.body?.cancel().catch(() => {});
+          return { tipo: "bloqueado" as const, destino: "" };
+        }
+        const local = res.headers.get("location");
+        if (res.status >= 300 && res.status < 400 && local) {
+          await res.body?.cancel().catch(() => {});
+          try {
+            return { tipo: "pulo" as const, destino: new URL(local, atual).toString() };
+          } catch {
+            return { tipo: "nada" as const, destino: "" };
+          }
+        }
+        if (!res.ok) return { tipo: "nada" as const, destino: "" };
+        // Pagina intermediaria (200): o destino vem embutido (refresh/script/clique aqui)
+        const html = (await res.text().catch(() => ""))
+          .replace(/\\u002F/gi, "/")
+          .replace(/\\\//g, "/");
+        const destino =
+          html.match(/<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=(https?:\/\/[^"']+)["']/i)?.[1] ||
+          html.match(/window\.location(?:\.href)?\s*=\s*["'](https?:\/\/[^"']+)["']/)?.[1] ||
+          html.match(/\bl\s*=\s*["'](https?:\/\/[^"']+)["']/)?.[1] ||
+          html.match(/<a href="(https?:\/\/[^"]+)"[^>]*>\s*clique aqui/i)?.[1] ||
+          "";
+        return destino
+          ? { tipo: "pulo" as const, destino: destino.replace(/&amp;/g, "&") }
+          : { tipo: "nada" as const, destino: "" };
+      } catch {
+        return { tipo: "nada" as const, destino: "" };
+      } finally {
+        await new Promise((r) => setTimeout(r, PAUSA_ENTRE_LINKS_MS));
+      }
+    });
+    filaLinksPromobit = vez.catch(() => null);
+    const passo = await vez;
+    if (passo.tipo !== "pulo" || !passo.destino) return null;
+    const proximo = passo.destino;
+    // Pulo pra api do Promobit (api.promobit.com.br/v4/redirect/<codigo>): continua
+    // testando aqui, com os cookies da cadeia e o promoby como Referer do proximo pulo
+    if (ehLinkPromobit(proximo) && hostDe(proximo).startsWith("api.")) {
+      atual = proximo;
+      continue;
+    }
+    // Caiu numa pagina/Redirect do Promobit: o conversor dele confirma o destino final
+    if (ehLinkPromobit(proximo)) return resolverLinkPromobit(proximo);
+    // Outro pulo do proprio encurtador: continua testando
+    if (ehLinkPromoby(proximo)) {
+      atual = proximo;
+      continue;
+    }
+    // Saiu do agregador: esse e o link oficial de destino (loja ou encurtador da loja,
+    // que o fluxo normal desencurta e converte pra tag do usuario)
+    return proximo;
+  }
+  return null;
+}

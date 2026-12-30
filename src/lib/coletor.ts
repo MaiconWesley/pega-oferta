@@ -29,12 +29,14 @@ import {
   cabecalhosPromobit,
   destinoDaOfertaPromobit,
   ehLinkPromobit,
+  ehLinkPromoby,
   guardarCookiesPromobit,
   hostDe,
   LINKS_POR_LEITURA,
   ofertasDoHtmlPromobit,
   PROMOBIT_BLOQUEADO,
   resolverLinkPromobit,
+  resolverLinkPromoby,
 } from "./promobit-link";
 
 export interface ResultadoColeta {
@@ -218,7 +220,7 @@ function reservarDedup(hashDedup: string, titulo?: string): () => void {
 
 async function seguirAteALoja(url: string): Promise<string> {
   // Agregador e resolvido pela API dele; o resto (qualquer encurtador/redirecionador) segue ate a loja
-  if (/(^|\.)(promobit|pechinchou)\.com\.br$/.test(hostDe(url))) return url;
+  if (/(^|\.)(promobit|pechinchou)\.com\.br$/.test(hostDe(url)) || /(^|\.)promoby\.me$/.test(hostDe(url))) return url;
   return desencurtarUrl(url);
 }
 /** Ofertas que ja sabemos que nao tem link de loja (ex.: vitrine do ML): nao consulta de novo. */
@@ -237,6 +239,13 @@ export interface LinkDaLoja {
 export async function linkDaLojaComTag(destino: string, marca: Marca): Promise<LinkDaLoja | null> {
   // Link promobit.com.br (colado, de grupo ou de fonte): conversor pega o destino final
   // do redirecionamento e ele volta pro fluxo normal, que troca a tag pela do usuario.
+  // Link promoby.me (encurtador do Promobit nos grupos): o verificador testa o
+  // redirecionamento e confirma o destino oficial, que entra na conversao de tag.
+  if (ehLinkPromoby(destino)) {
+    const confirmado = await resolverLinkPromoby(destino);
+    if (!confirmado) return null;
+    destino = confirmado;
+  }
   if (ehLinkPromobit(destino)) {
     const resolvido = await resolverLinkPromobit(destino);
     if (!resolvido) return null;
@@ -250,7 +259,7 @@ export async function linkDaLojaComTag(destino: string, marca: Marca): Promise<L
     final = produto;
   }
   const host = hostDe(final);
-  if (!host || /(^|\.)promobit\.com\.br$/.test(host) || /(^|\.)pechinchou\.com\.br$/.test(host)) return null;
+  if (!host || /(^|\.)promobit\.com\.br$/.test(host) || /(^|\.)promoby\.me$/.test(host) || /(^|\.)pechinchou\.com\.br$/.test(host)) return null;
 
   // So loja oficial (Amazon, Mercado Livre, Shopee, AliExpress). Site qualquer nao entra.
   const loja = detectarLoja(final);

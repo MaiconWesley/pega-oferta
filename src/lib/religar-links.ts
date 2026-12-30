@@ -4,7 +4,7 @@ import type { Marca } from "./db";
 import { getDbGrupos, MOTIVO_SEM_LINK, MOTIVO_SEM_TAG, triarTodos } from "./grupos";
 import { urlDaLojaNaMensagem } from "./parser";
 import { finalizarLinkAfiliado } from "./shopee-api";
-import { ehLinkPromobit, resolverLinkPromobit } from "./promobit-link";
+import { ehLinkPromobit, ehLinkPromoby, resolverLinkPromobit, resolverLinkPromoby } from "./promobit-link";
 
 const jaTentadas = new Set<string>();
 /** Tentativa vale por oferta + tags salvas: trocou/salvou a tag, tenta de novo. */
@@ -67,10 +67,18 @@ export async function religarLinksSemLoja(): Promise<{ religadas: number; tentad
       // Pechinchou bloqueia quem abre muitas paginas: a coleta dele cuida disso.
       // Promobit tem conversor proprio (sessao + ritmo), no maximo 3 por rodada.
       if (PECHINCHOU.test(origem)) continue;
-      if (ehLinkPromobit(origem) && promobitNaRodada >= 3) continue;
-      const exp = ehLinkPromobit(origem)
-        ? (promobitNaRodada++, (await resolverLinkPromobit(origem)) || "")
-        : await desencurtarUrl(origem);
+      const doAgregador = ehLinkPromobit(origem) || ehLinkPromoby(origem);
+      if (doAgregador && promobitNaRodada >= 3) continue;
+      let exp: string;
+      if (ehLinkPromoby(origem)) {
+        promobitNaRodada++;
+        const destino = await resolverLinkPromoby(origem);
+        exp = destino ? (chegouNaLoja(destino) ? destino : await desencurtarUrl(destino)) : "";
+      } else {
+        exp = ehLinkPromobit(origem)
+          ? (promobitNaRodada++, (await resolverLinkPromobit(origem)) || "")
+          : await desencurtarUrl(origem);
+      }
       if (chegouNaLoja(exp)) {
         loja = exp;
         break;

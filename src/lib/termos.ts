@@ -24,7 +24,7 @@ export function lerTermosMarkdown(): string {
 
 // ---------- Fontes de sites de terceiros (agregadores) ----------
 
-const AGREGADORES = /(^|\.)(promobit\.com\.br|pechinchou\.com\.br)$/i;
+const AGREGADORES = /(^|\.)(promobit\.com\.br|promoby\.me|pechinchou\.com\.br)$/i;
 
 export function ehFonteDeTerceiro(url: string | null | undefined): boolean {
   try {
