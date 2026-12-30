@@ -489,6 +489,7 @@ interface OfertaTriagem {
   nichos: string | null;
   fonte_tipo?: string | null;
   fonte_url?: string | null;
+  prioridade?: number;
 }
 
 
@@ -511,6 +512,10 @@ export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem, regras?: RegrasRe
   // Fonte CSV e escolha do usuario: entra na fila sem desconto/nota/nicho/loja barrando.
   // Sem foto ela entra na fila, mas o disparo bloqueia ate recapturar (post sem imagem, nunca).
   if (ehFonteCsv({ tipo: o.fonte_tipo, url: o.fonte_url })) return null;
+  // Prioritaria (extensao oficial, escolha manual): entra no comeco da fila de
+  // todo destino sem nicho/desconto/nota/preco/foto barrando. Link oficial
+  // (acima) e foto valida no disparo continuam valendo.
+  if (o.prioridade) return null;
   // Foto obrigatoria: sem URL plausivel de foto nem entra na fila (resgate recaptura depois)
   if (!urlDeFotoPlausivel((o.imagem_url || "").replace(/^http:\/\//i, "https://"))) return MOTIVO_SEM_FOTO;
   if (g.lojas.length && !(g.lojas as string[]).includes(loja)) return `${NOME_LOJA[loja] || loja} desmarcada no grupo`;
@@ -572,10 +577,10 @@ export function triarGrupo(jid: string, soEstas?: string[]): { fila: number; des
   classificarOfertasPendentes();
   const novas = db
     .prepare(
-      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.imagem_url, o.desconto_pct, o.cupom, o.url_afiliado, o.nichos,
+      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.imagem_url, o.desconto_pct, o.cupom, o.url_afiliado, o.nichos, o.prioridade,
               f.tipo AS fonte_tipo, f.url AS fonte_url
        FROM ofertas o LEFT JOIN fontes f ON f.id = o.fonte_id
-       WHERE o.exemplo = 0 AND o.status != 'descartada' AND o.criado_em >= ? AND ${PASSOU_NA_QUEBRA}
+       WHERE o.exemplo = 0 AND o.status != 'descartada' AND o.criado_em >= ? AND (${PASSOU_NA_QUEBRA} OR o.prioridade = 1)
          AND NOT EXISTS (SELECT 1 FROM grupo_esteira x WHERE x.jid = ? AND x.oferta_id = o.id)
          ${soEstas ? "AND o.id IN (SELECT value FROM json_each(?))" : ""}`
     )
@@ -604,7 +609,7 @@ export function triarGrupo(jid: string, soEstas?: string[]): { fila: number; des
         continue;
       }
       let motivo = motivoDescarte(g, o, regras, notaDe);
-      if (!motivo && desdeRepetir && repetido.get(jid, desdeRepetir, o.titulo, o.id)) {
+      if (!motivo && !o.prioridade && desdeRepetir && repetido.get(jid, desdeRepetir, o.titulo, o.id)) {
         motivo = `Já saiu neste canal nos últimos ${regras!.nao_repetir_dias} dias`;
       }
       ins.run(jid, o.id, motivo ? "descartada" : "fila", motivo || "", agora, agora);
@@ -626,7 +631,7 @@ export function triarTodos() {
   const faltando = (
     getDbGrupos()
       .prepare(
-        `SELECT o.id FROM ofertas o WHERE o.exemplo = 0 AND o.status != 'descartada' AND o.criado_em >= ? AND ${PASSOU_NA_QUEBRA}
+        `SELECT o.id FROM ofertas o WHERE o.exemplo = 0 AND o.status != 'descartada' AND o.criado_em >= ? AND (${PASSOU_NA_QUEBRA} OR o.prioridade = 1)
            AND (SELECT COUNT(*) FROM grupo_esteira x WHERE x.oferta_id = o.id AND +x.jid IN (SELECT jid FROM grupos_auto)) < ?`
       )
       .all(limiteDaIdade(), grupos.length) as Array<{ id: string }>
@@ -844,21 +849,21 @@ function proximasDaFila(jid: string, desde: string, quantas: number, seguras: st
   const pelaNota = escolhe || ehDestinoRede(jid);
   const fila = getDbGrupos()
     .prepare(
-      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.desconto_pct, o.cupom, o.criado_em,
+      `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.desconto_pct, o.cupom, o.criado_em, o.prioridade,
          (SELECT COUNT(*) FROM envios e WHERE e.oferta_id = o.id AND e.destino = x.jid AND e.status = 'erro') AS falhas
        FROM grupo_esteira x JOIN ofertas o ON o.id = x.oferta_id
        WHERE x.jid = ? AND x.status = 'fila' AND o.status != 'descartada' AND o.criado_em >= ?${foraAs(seguras)}
-       ORDER BY falhas, o.criado_em DESC LIMIT ?`
+       ORDER BY o.prioridade DESC, falhas, o.criado_em DESC LIMIT ?`
     )
-    .all(jid, desde, ...seguras, pelaNota ? 300 : quantas) as unknown as Array<OfertaComNota & { criado_em: string; falhas: number }>;
+    .all(jid, desde, ...seguras, pelaNota ? 300 : quantas) as unknown as Array<OfertaComNota & { criado_em: string; falhas: number; prioridade: number }>;
   if (!pelaNota) return fila.map((o) => o.id);
   const notaDe = abrirNotas();
   const semIa = !iaLigada();
   const cansou = new Date(Date.now() - ESPERA_DA_IA).toISOString();
   return fila
     .map((o) => ({ ...o, ...notaDe(o) }))
-    .filter((o) => !escolhe || (o.nota >= corte && (o.destinos ? o.destinos.includes(jid) : semIa || o.criado_em < cansou)))
-    .sort((a, b) => a.falhas - b.falhas || b.nota - a.nota || b.criado_em.localeCompare(a.criado_em))
+    .filter((o) => o.prioridade || !escolhe || (o.nota >= corte && (o.destinos ? o.destinos.includes(jid) : semIa || o.criado_em < cansou)))
+    .sort((a, b) => b.prioridade - a.prioridade || a.falhas - b.falhas || b.nota - a.nota || b.criado_em.localeCompare(a.criado_em))
     .slice(0, quantas)
     .map((o) => o.id);
 }

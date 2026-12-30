@@ -121,7 +121,7 @@
 <body>
   <div class="topo">
     <div class="marca">pega-oferta<span class="ponto">.</span></div>
-    <span class="badge">EXTENSAO v1.0</span>
+    <span class="badge">EXTENSAO v1.2</span>
   </div>
 
   <div class="preview">
@@ -133,9 +133,9 @@
   </div>
 
   <label>Servidor pega-oferta</label>
-  <input id="servidor" value="http://localhost:3000" />
+  <input id="servidor" value="https://ofertas.mwms.com.br" />
 
-  <label>Token de API (painel &rarr; WhatsApp &rarr; N&uacute;meros)</label>
+  <label>Chave da API (painel &rarr; Conex&otilde;es &rarr; Chaves, n&iacute;vel Mexer na fila)</label>
   <input id="token" type="password" placeholder="po_live_..." autocomplete="off" />
 
   <label>Titulo da oferta</label>
@@ -153,8 +153,8 @@
   </div>
 
   <div class="acoes">
-    <button id="btnSalvar" class="btn-sec">Salvar no catalogo</button>
-    <button id="btnDisparar" class="btn-fogo">Salvar e Disparar</button>
+    <button id="btnFila" class="btn-fogo">Enviar pro come&ccedil;o da fila</button>
+    <button id="btnDisparar" class="btn-sec">Disparar agora</button>
   </div>
   <div id="status" class="status"></div>
 

@@ -5,7 +5,7 @@ import { useAssunto } from "@/components/galpao/balcao";
 import { Chaves } from "@/components/conexoes/chaves";
 import { Folha } from "@/components/galpao/folha";
 import { Aviso } from "@/components/ui/aviso";
-import { Check, Plug, Plus, Terminal } from "lucide-react";
+import { Check, Download, Plug, Plus, Terminal } from "lucide-react";
 
 interface Conexao {
   id: string;
@@ -354,6 +354,26 @@ export default function ConexoesPage() {
       )}
       {escolhido === "api" && (
         <Folha titulo="Ligar outros programas" fechar={() => abrir("")}>
+          <div className="linhas">
+            <h3>Extensão oficial do Chrome</h3>
+            <p>
+              Vendo um produto na loja, um clique manda ele pro <strong>começo da fila</strong> de todos os destinos, com foto e a sua tag.
+            </p>
+            <div className="botoes">
+              <a href="/api/extensao/download" className="fn-bot is-forte">
+                <Download className="h-4 w-4" /> Baixar a extensão (v1.2)
+              </a>
+            </div>
+            <ol className="passos">
+              <li>Baixe e extraia o arquivo.</li>
+              <li>
+                Abra <code>chrome://extensions</code>, ligue o Modo do desenvolvedor e clique em “Carregar sem compactação”, escolhendo a pasta extraída.
+              </li>
+              <li>Crie abaixo uma chave de nível <strong>Mexer na fila</strong> (para “Disparar agora” na extensão, nível <strong>Enviar</strong>) e copie.</li>
+              <li>Abra o produto na loja, clique no ícone da extensão e cole a chave. O servidor já vem como ofertas.mwms.com.br.</li>
+              <li>Clique em <strong>Enviar pro começo da fila</strong>. Ela confirma em quantos destinos entrou.</li>
+            </ol>
+          </div>
           <Chaves />
           <div className="linhas">
             <h3>Endereços</h3>
@@ -374,10 +394,10 @@ export default function ConexoesPage() {
               ))}
             </ul>
             <pre className="codigo">
-              {`curl -X POST http://localhost:3000/api/v1/ofertas \\
+              {`curl -X POST https://ofertas.mwms.com.br/api/v1/ofertas \\
   -H "Authorization: Bearer SUA_CHAVE" \\
   -H "Content-Type: application/json" \\
-  -d '{"texto": "SSD 1TB R$ 349 https://www.amazon.com.br/dp/B0BBWH1R8H", "disparar": true}'`}
+  -d '{"titulo": "SSD 1TB", "preco": "349,00", "url": "https://www.amazon.com.br/dp/B0BBWH1R8H", "prioridade": "inicio"}'`}
             </pre>
           </div>
         </Folha>

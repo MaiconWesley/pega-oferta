@@ -54,6 +54,11 @@ export function getDbV4() {
   } catch {
     /* coluna ja existe */
   }
+  try {
+    db.exec("ALTER TABLE ofertas ADD COLUMN prioridade INTEGER NOT NULL DEFAULT 0");
+  } catch {
+    /* coluna ja existe */
+  }
   db.exec("UPDATE ofertas SET origem_label = 'Exemplo' WHERE exemplo = 1 AND origem_label = ''");
   seedV4(db);
   inicializadoV4 = true;

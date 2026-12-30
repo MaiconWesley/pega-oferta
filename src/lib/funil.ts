@@ -154,7 +154,7 @@ export function lerFunil(f: FiltroFunil) {
   // 2. Na fila (sempre a fila de agora, sem recorte de data)
   const deFila = `FROM ofertas o WHERE o.exemplo = 0 AND o.status != 'descartada' AND ${naFila}${sql}`;
   const pFila = [...grupos, ...valores];
-  const fila = lista("o.id AS oferta_id, o.criado_em AS em", deFila, "o.criado_em DESC", ...pFila);
+  const fila = lista("o.id AS oferta_id, o.criado_em AS em", deFila, "o.prioridade DESC, o.criado_em DESC", ...pFila);
   for (const c of fila) {
     const todos = destinosDaOferta(c.oferta_id, destinos).filter((d) => !f.jid || d.jid === f.jid);
     c.ja_saiu = todos.filter((d) => d.status === "enviada").length;

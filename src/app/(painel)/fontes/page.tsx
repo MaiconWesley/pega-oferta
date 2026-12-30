@@ -651,7 +651,7 @@ export default function FontesPage() {
       )}
       {folha === "navegando" && (
         <Folha titulo="Pegar navegando" fechar={() => setFolha("")}>
-            <p>Está vendo um produto na loja? Um clique e ele cai em Ofertas com foto e a sua tag.</p>
+            <p>Está vendo um produto na loja? Um clique e ele entra no começo da fila de todos os destinos, com foto e a sua tag. A chave fica em Conexões → Chaves (nível Mexer na fila; Disparar agora pede nível Enviar).</p>
             <div className="botoes">
               <a href="/api/extensao/download" className="fn-bot is-forte">
                 <Download className="h-4 w-4" /> Extensão do Chrome
