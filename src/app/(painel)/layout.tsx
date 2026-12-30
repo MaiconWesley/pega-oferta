@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { QuadroVersao } from "@/components/comeco/quadro";
-import { AvisoVersao } from "@/components/comunidade/aviso";
 import { BarraTopo } from "@/components/layout/barra-topo";
 import { Sidebar } from "@/components/layout/sidebar";
 import { estaInstalado, usuarioAtual } from "@/lib/auth";
@@ -54,7 +53,6 @@ export default async function PainelLayout({
           {children}
         </main>
       </div>
-      <AvisoVersao />
     </div>
   );
 }
