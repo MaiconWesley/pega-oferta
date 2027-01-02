@@ -21,6 +21,8 @@ export interface RegrasRedes {
   preco_max: number;
   /** Posts por dia em cada canal. 0 = sem limite (so as travas gerais). */
   limite_dia: number;
+  /** Posts por hora em cada canal, em minutos sorteados dentro da hora. 0 = ritmo antigo por conta. */
+  posts_por_hora: number;
   horario_inicio: string;
   horario_fim: string;
   /** Dias sem repetir o mesmo produto no mesmo canal. 0 = pode repetir. */
@@ -36,6 +38,7 @@ export const REGRAS_PADRAO: RegrasRedes = {
   preco_min: 0,
   preco_max: 0,
   limite_dia: 8,
+  posts_por_hora: 0,
   horario_inicio: "09:00",
   horario_fim: "22:00",
   nao_repetir_dias: 7,
@@ -67,6 +70,7 @@ export function validarRegras(bruto: unknown): { regras: RegrasRedes } | { erro:
       preco_min,
       preco_max,
       limite_dia: num(b.limite_dia, REGRAS_PADRAO.limite_dia, 0, 1000),
+      posts_por_hora: num(b.posts_por_hora, REGRAS_PADRAO.posts_por_hora, 0, 60),
       horario_inicio: inicio,
       horario_fim: fim,
       nao_repetir_dias: num(b.nao_repetir_dias, REGRAS_PADRAO.nao_repetir_dias, 0, 60),

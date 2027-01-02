@@ -17,6 +17,7 @@ interface Regras {
   preco_min: number;
   preco_max: number;
   limite_dia: number;
+  posts_por_hora: number;
   horario_inicio: string;
   horario_fim: string;
   nao_repetir_dias: number;
@@ -134,7 +135,7 @@ export function AbaRegras({ avisar }: { avisar: (texto: string, ok?: boolean) =>
       trocar={(id) => mudar(campo, !id ? [] : regras[campo].includes(id) ? regras[campo].filter((x) => x !== id) : [...regras[campo], id])}
     />
   );
-  const numero = (campo: "desconto_min" | "preco_min" | "preco_max" | "limite_dia" | "nao_repetir_dias", rotulo: string, max?: number) => (
+  const numero = (campo: "desconto_min" | "preco_min" | "preco_max" | "limite_dia" | "posts_por_hora" | "nao_repetir_dias", rotulo: string, max?: number) => (
     <li>
       <span>{rotulo}</span>
       <input type="number" inputMode="numeric" min={0} max={max} value={regras[campo] || ""} placeholder="livre" aria-label={rotulo} onChange={(e) => mudar(campo, Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(0, Number(e.target.value) || 0)))} className="num campo" />
@@ -174,10 +175,14 @@ export function AbaRegras({ avisar }: { avisar: (texto: string, ok?: boolean) =>
             {numero("preco_min", "Preço mínimo, em reais")}
             {numero("preco_max", "Preço máximo, em reais")}
             {numero("limite_dia", "Posts por dia em cada canal", 1000)}
+            {numero("posts_por_hora", "Posts por hora em cada canal", 60)}
             {numero("nao_repetir_dias", "Dias sem repetir o produto", 60)}
             {hora("horario_inicio", "Começa às")}
             {hora("horario_fim", "Para às")}
           </ul>
+          <p className="mt-2 text-[13px] opacity-60">
+            Posts por hora: os minutos de cada post são sorteados dentro da hora, sem repetir minuto no mesmo canal. Preenchido, ele manda e o ritmo por conta é ignorado. Vazio ou 0 mantém o ritmo antigo.
+          </p>
         </div>
       </div>
 

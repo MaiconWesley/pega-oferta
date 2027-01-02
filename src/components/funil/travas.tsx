@@ -8,6 +8,7 @@ interface Travas {
   modo_teste: boolean;
   limite_diario: number;
   intervalo_segundos: number;
+  posts_por_hora_whatsapp: number;
   expirar_ofertas_horas: number;
   horario_inicio: string;
   horario_fim: string;
@@ -22,8 +23,8 @@ export function TravasEnvio({ aoFechar, aoSalvar, avisar }: { aoFechar: () => vo
     pedir("/api/config", "GET").then((c) => {
       const cfg = c.config as Travas | undefined;
       if (!cfg) return avisar("Não consegui abrir.", false);
-      const { modo_teste, limite_diario, intervalo_segundos, expirar_ofertas_horas, horario_inicio, horario_fim } = cfg;
-      setT({ modo_teste, limite_diario, intervalo_segundos, expirar_ofertas_horas, horario_inicio, horario_fim });
+      const { modo_teste, limite_diario, intervalo_segundos, posts_por_hora_whatsapp, expirar_ofertas_horas, horario_inicio, horario_fim } = cfg;
+      setT({ modo_teste, limite_diario, intervalo_segundos, posts_por_hora_whatsapp: posts_por_hora_whatsapp ?? 0, expirar_ofertas_horas, horario_inicio, horario_fim });
     });
   }, [avisar]);
 
@@ -51,6 +52,11 @@ export function TravasEnvio({ aoFechar, aoSalvar, avisar }: { aoFechar: () => vo
             <label className={rotulo}>
               Envios por dia
               <input type="number" min={1} value={t.limite_diario} onChange={(e) => mudar("limite_diario", Number(e.target.value))} className="campo mt-1.5" />
+            </label>
+            <label className={rotulo}>
+              Posts por hora
+              <input type="number" min={0} max={60} value={t.posts_por_hora_whatsapp || ""} placeholder="desligado" onChange={(e) => mudar("posts_por_hora_whatsapp", Math.min(60, Math.max(0, Number(e.target.value) || 0)))} className="campo mt-1.5" />
+              <span className="mt-1 block text-[12px] font-normal opacity-60">Quantos posts por hora em cada grupo, em minutos sorteados dentro da hora. Vazio ou 0 mantém o ritmo antigo.</span>
             </label>
             <label className={rotulo}>
               Segundos entre envios

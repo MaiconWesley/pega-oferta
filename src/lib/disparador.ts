@@ -118,6 +118,8 @@ export function travaDoDestino(destino: string): string | null {
     const cfg = getConfigOperacao();
     if (!dentroDaJanela(cfg.horario_inicio, cfg.horario_fim)) return `Fora do horário de envio do WhatsApp (${cfg.horario_inicio} às ${cfg.horario_fim}).`;
     if (contar(ENVIOS_DO_CANAL.whatsapp) >= cfg.limite_diario) return `O WhatsApp já mandou os ${cfg.limite_diario} de hoje.`;
+    // Posts por hora preenchido manda: os minutos sorteados ja espacam os envios
+    if (cfg.posts_por_hora_whatsapp > 0) return null;
     const falta = segundosParaProximoEnvio(cfg.intervalo_segundos);
     return falta > 0 ? `Intervalo de ${cfg.intervalo_segundos}s entre envios: faltam ${falta}s.` : null;
   }

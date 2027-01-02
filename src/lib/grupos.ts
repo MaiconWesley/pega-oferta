@@ -17,6 +17,7 @@ import { ehFonteCsv } from "./fontes-csv";
 import { formatarMensagemOferta } from "./parser";
 import { urlDeFotoPlausivel } from "./imagem-postagem";
 import { garantirFotoDaOferta } from "./foto-oferta";
+import { agendaDaHora, slotDevido, type AgendaDaHora } from "./posts-por-hora";
 
 /** manual: a fila do grupo enche sozinha e voce manda. auto: manda sozinho no ritmo do grupo. */
 export type ModoGrupo = "manual" | "auto";
@@ -1005,10 +1006,33 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
   triarTodos();
   // Quem espera ha mais tempo vai primeiro: com muitos grupos, os do fim da lista nunca chegavam na vez
   const todos = listarGrupos();
-  const espera = getConfigOperacao().intervalo_segundos;
+  const cfgOperacao = getConfigOperacao();
+  const espera = cfgOperacao.intervalo_segundos;
   const deuAHora = (g: GrupoAuto) => Date.now() - (Date.parse(g.ultimo_envio) || 0) >= g.intervalo_envio_min * 60_000;
+  // Posts por hora em minutos sorteados: WhatsApp e Redes tem campo proprio; 0 = ritmo antigo
+  const postsPorHoraDe = (g: GrupoAuto) => {
+    const canal = canalDoDestino(g.jid);
+    return canal === "whatsapp" ? cfgOperacao.posts_por_hora_whatsapp : canal === "redes" ? lerRegrasRedes().posts_por_hora : 0;
+  };
+  const dbAgenda = getDbGrupos();
+  const linhaAgenda = dbAgenda.prepare("SELECT valor FROM configuracoes WHERE chave = 'agenda_posts_hora'").get() as { valor: string } | undefined;
+  let agendas: Record<string, AgendaDaHora> = {};
+  try { agendas = linhaAgenda ? JSON.parse(linhaAgenda.valor) : {}; } catch { agendas = {}; }
+  let agendaMudou = false;
+  const salvarAgendas = () => {
+    if (!agendaMudou) return;
+    agendaMudou = false;
+    dbAgenda.prepare("INSERT INTO configuracoes (chave, valor) VALUES ('agenda_posts_hora', ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(JSON.stringify(agendas));
+  };
+  const slotChegou = (g: GrupoAuto) => {
+    const n = postsPorHoraDe(g);
+    if (!(n > 0)) return false;
+    const agenda = agendaDaHora(agendas[g.jid], n);
+    if (agenda !== agendas[g.jid]) { agendas[g.jid] = agenda; agendaMudou = true; }
+    return slotDevido(agenda);
+  };
   const daVez = todos
-    .filter((g) => g.ativo && (g.pedidas.length > 0 || (g.modo === "auto" && (g.restam > 0 || deuAHora(g)))))
+    .filter((g) => g.ativo && (g.pedidas.length > 0 || (g.modo === "auto" && (postsPorHoraDe(g) > 0 ? slotChegou(g) : g.restam > 0 || deuAHora(g)))))
     .sort((a, b) => (saiuEm.get(a.jid) || 0) - (saiuEm.get(b.jid) || 0) || (a.ultimo_envio || "").localeCompare(b.ultimo_envio || ""));
 
   const mandar = async (g: GrupoAuto) => {
@@ -1018,9 +1042,17 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
     if (seguro.tudo || seguro.grupos.has(g.jid) || seguro.canais.has(canal) || travaDoDestino(g.jid)) return;
     try {
       // Deu a hora: rodada nova, sem somar o que sobrou da anterior
-      const continua = !deuAHora(g);
-      const quantidade = Math.min(continua ? g.restam : Infinity, porRodada(g, todos, espera));
+      const porHora = postsPorHoraDe(g) > 0 && !g.pedidas.length;
+      const continua = !porHora && !deuAHora(g);
+      // Posts por hora: um post por minuto sorteado
+      const quantidade = porHora ? 1 : Math.min(continua ? g.restam : Infinity, porRodada(g, todos, espera));
       const r = g.pedidas.length ? await enviarPedida(g.jid) : await enviarDoGrupo(g.jid, { sozinho: true, quantidade, continua });
+      // Saiu: consome o horario sorteado. Nao saiu (trava, fila vazia): tenta de novo no proximo minuto, ainda nesta hora
+      if (porHora && r.enviadas > 0 && agendas[g.jid]) {
+        agendas[g.jid] = { ...agendas[g.jid], feitos: agendas[g.jid].feitos + 1 };
+        agendaMudou = true;
+        salvarAgendas();
+      }
       if (r.enviadas) saiuEm.set(g.jid, Date.now());
       postadas += r.enviadas;
       if (r.enviadas || r.detalhe) notas.push(`${g.nome || "grupo"}: ${r.enviadas}${r.enviadas ? "" : ` (${r.detalhe})`}`);
@@ -1044,6 +1076,7 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
       if (ocupados.get(canal) === vez) ocupados.delete(canal);
     })
   );
+  salvarAgendas();
   return { postadas, notas };
 }
 

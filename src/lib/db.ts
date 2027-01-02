@@ -106,6 +106,8 @@ export interface ConfigOperacao {
   modo_teste: boolean;
   limite_diario: number;
   intervalo_segundos: number;
+  /** Posts por hora no WhatsApp, em minutos sorteados dentro da hora. 0 = ritmo antigo. */
+  posts_por_hora_whatsapp: number;
   janela_dedup_horas: number;
   expirar_ofertas_horas: number;
   horario_inicio: string;
@@ -121,6 +123,7 @@ const DEFAULT_CONFIG: ConfigOperacao = {
   modo_teste: false,
   limite_diario: 80,
   intervalo_segundos: 45,
+  posts_por_hora_whatsapp: 0,
   janela_dedup_horas: 24,
   expirar_ofertas_horas: 24,
   horario_inicio: "08:00",
@@ -366,6 +369,7 @@ export function getConfigOperacao(): ConfigOperacao {
     modo_teste: map.has("modo_teste") ? map.get("modo_teste") === "true" : DEFAULT_CONFIG.modo_teste,
     limite_diario: numeroSalvo(map.get("limite_diario"), DEFAULT_CONFIG.limite_diario),
     intervalo_segundos: numeroSalvo(map.get("intervalo_segundos"), DEFAULT_CONFIG.intervalo_segundos),
+    posts_por_hora_whatsapp: Math.min(60, numeroSalvo(map.get("posts_por_hora_whatsapp"), DEFAULT_CONFIG.posts_por_hora_whatsapp)),
     janela_dedup_horas: numeroSalvo(map.get("janela_dedup_horas"), DEFAULT_CONFIG.janela_dedup_horas),
     expirar_ofertas_horas: numeroSalvo(map.get("expirar_ofertas_horas"), DEFAULT_CONFIG.expirar_ofertas_horas),
     horario_inicio: map.get("horario_inicio") ?? DEFAULT_CONFIG.horario_inicio,
@@ -409,6 +413,7 @@ export function salvarConfigOperacao(parcial: Partial<ConfigOperacao>): ConfigOp
     modo_teste: p.modo_teste === undefined ? atual.modo_teste : p.modo_teste === true || p.modo_teste === "true",
     limite_diario: numeroNaFaixa(p.limite_diario, atual.limite_diario, 0, 100_000),
     intervalo_segundos: numeroNaFaixa(p.intervalo_segundos, atual.intervalo_segundos, 0, 86_400),
+    posts_por_hora_whatsapp: numeroNaFaixa(p.posts_por_hora_whatsapp, atual.posts_por_hora_whatsapp, 0, 60),
     janela_dedup_horas: numeroNaFaixa(p.janela_dedup_horas, atual.janela_dedup_horas, 0, 24 * 90),
     expirar_ofertas_horas: numeroNaFaixa(p.expirar_ofertas_horas, atual.expirar_ofertas_horas, 0, 24 * 90),
     horario_inicio: horarioValido(p.horario_inicio, atual.horario_inicio),
