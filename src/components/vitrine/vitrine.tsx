@@ -131,14 +131,9 @@ export function Vitrine({ nome, frase, arroba, logo, dono, config, cupons, ofert
     >
       <div className="vt-toldo" aria-hidden />
       {dono && (
-        <>
-          <Link href="/" className="fn-bot vt-painel">
-            Voltar ao painel
-          </Link>
-          <Link href="/vitrine/editar" className="fn-bot vt-painel">
-            Editar vitrine
-          </Link>
-        </>
+        <Link href="/" className="fn-bot vt-painel">
+          Voltar ao painel
+        </Link>
       )}
       <header>
         {logo ? <img src={logo} alt="" className="vt-logo" /> : <AvatarLogo size={104} />}
