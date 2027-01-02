@@ -92,6 +92,7 @@ export const MENU: Parte[] = [
   { href: "/ia", nome: "Sua IA", icone: BrainCircuit },
   { href: "/marcas", nome: "Afiliado", icone: Tag },
   { href: "/ranking", nome: "Ranking", icone: Trophy },
+  { href: "/vitrine/editar", nome: "Editar vitrine", icone: Store },
   { href: "/download", nome: "Download", icone: Download },
   { href: "/atualizacoes", nome: "Atualizações", icone: Sparkles },
 ];
