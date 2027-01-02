@@ -116,7 +116,7 @@ export function Chaves() {
               <li key={t.id}>
                 <span>
                   <b>{t.nome}</b>
-                  <small>{`${NIVEIS.find((n) => n.id === t.nivel)!.nome}, ${t.prefixo}, ${t.ultimo_uso ? `usada em ${new Date(t.ultimo_uso).toLocaleString("pt-BR")}` : "nunca usada"}`}</small>
+                  <small>{`${NIVEIS.find((n) => n.id === t.nivel)!.nome}, ${t.prefixo}, criada em ${new Date(t.criado_em).toLocaleString("pt-BR")}, ${t.ultimo_uso ? `usada em ${new Date(t.ultimo_uso).toLocaleString("pt-BR")}` : "nunca usada"}`}</small>
                 </span>
                 <span className="linhas-fim">
                   <button type="button" onClick={() => apagar(t.id)} className="is-perigo">

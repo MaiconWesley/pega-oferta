@@ -5,6 +5,7 @@ import {
   Filter,
   Hammer,
   House,
+  KeyRound,
   LayoutGrid,
   Megaphone,
   MessageCircle,
@@ -94,6 +95,7 @@ export const MENU: Parte[] = [
   { href: "/ranking", nome: "Ranking", icone: Trophy },
   { href: "/vitrine/editar", nome: "Editar vitrine", icone: Store },
   { href: "/download", nome: "Download", icone: Download },
+  { href: "/configuracoes-api", nome: "API", icone: KeyRound },
   { href: "/atualizacoes", nome: "Atualizações", icone: Sparkles },
 ];
 

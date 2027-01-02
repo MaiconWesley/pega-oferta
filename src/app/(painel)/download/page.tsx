@@ -13,7 +13,7 @@ const ITENS = [
     arquivo: "lancar-oferta.apk",
     passos: [
       "Baixe o APK e instale, permitindo a instalação quando o Android pedir.",
-      "Neste painel, crie uma chave em Conexões > Chaves, nível Mexer na fila.",
+      "Neste painel, crie uma chave no menu API, nível Mexer na fila.",
       "No app, abra Configurações no menu e cole o site deste painel e a chave.",
       "Na tela principal, cole o link do produto e toque em Enviar pro começo da fila.",
     ],
@@ -29,7 +29,7 @@ const ITENS = [
     passos: [
       "Baixe e extraia o arquivo.",
       "Abra chrome://extensions, ligue o Modo do desenvolvedor e clique em Carregar sem compactação, escolhendo a pasta extraída.",
-      "Crie uma chave em Conexões > Chaves, nível Mexer na fila (para Disparar agora, nível Enviar).",
+      "Crie uma chave no menu API, nível Mexer na fila (para Disparar agora, nível Enviar).",
       "Abra o produto na loja, clique no ícone da extensão, cole a chave e clique em Enviar pro começo da fila.",
     ],
   },
@@ -44,7 +44,7 @@ const ITENS = [
     passos: [
       "Baixe e extraia o arquivo numa pasta fixa.",
       "Abra chrome://extensions, ligue o Modo do desenvolvedor e clique em Carregar sem compactação, escolhendo a pasta extraída. Para atualizar, substitua os arquivos da pasta e clique em recarregar.",
-      "Neste painel, crie uma chave em Conexões > Chaves, nível Mexer na fila.",
+      "Neste painel, crie uma chave no menu API, nível Mexer na fila.",
       "Clique no ícone da extensão, confira o servidor deste painel, cole a chave e clique em Salvar.",
       "Teste com o botão Coletar agora (teste) e confira na fila se os produtos entraram com a sua tag do Mercado Livre.",
     ],

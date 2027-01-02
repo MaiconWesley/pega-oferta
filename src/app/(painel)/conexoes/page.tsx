@@ -376,6 +376,9 @@ export default function ConexoesPage() {
           </div>
           <Chaves />
           <div className="linhas">
+            <p>
+              As configurações completas da API, com chaves e todos os endereços, ficam no menu <a href="/configuracoes-api"><strong>API</strong></a>.
+            </p>
             <h3>Endereços</h3>
             <ul className="enderecos">
               {(
@@ -385,6 +388,8 @@ export default function ConexoesPage() {
                   ["POST", "/api/v1/ofertas", "Criar oferta"],
                   ["POST", "/api/v1/disparar", "Mandar nos grupos"],
                   ["GET e POST", "/api/v1/cupons", "Ver ou salvar cupom"],
+                  ["POST", "/api/v1/csv-grupos", "Salvar linha nas listas CSV dos grupos"],
+                  ["GET", "/api/v1/csv-grupos?grupo=papelaria", "Lista CSV do grupo"],
                 ] as const
               ).map(([metodo, caminho, faz]) => (
                 <li key={caminho}>
