@@ -47,6 +47,20 @@ export function getDbV4() {
       ultimo_check TEXT NOT NULL DEFAULT '',
       criado_em TEXT NOT NULL
     );
+
+    -- Linhas das listas CSV dos grupos coletadas pela extensao Coletor ML
+    -- (POST /api/v1/csv-grupos); a rotina das :50 mescla no CSV do Drive.
+    CREATE TABLE IF NOT EXISTS csv_grupos_linhas (
+      id TEXT PRIMARY KEY,
+      grupo TEXT NOT NULL,
+      titulo TEXT NOT NULL,
+      link TEXT NOT NULL,
+      imagem TEXT NOT NULL,
+      preco TEXT NOT NULL DEFAULT '',
+      categoria TEXT NOT NULL DEFAULT '',
+      criado_em TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS csv_grupos_grupo_criado ON csv_grupos_linhas (grupo, criado_em);
   `);
 
   try {

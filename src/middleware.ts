@@ -21,6 +21,9 @@ const ROTAS_PUBLICAS: Array<{ metodos: string[]; rota: RegExp }> = [
   // Seguir no X vem antes de criar a conta. Com a conta criada, a propria rota pede login
   { metodos: ["POST"], rota: /^\/api\/comeco\/?$/ },
   { metodos: ["POST"], rota: /^\/api\/cupons\/[^/]+\/reportar\/?$/ },
+  // CSV dos grupos coletado pela extensao: leitura publica (dados de vitrine,
+  // sem segredo) para a rotina mesclar nas listas; o POST segue com chave.
+  { metodos: ["GET"], rota: /^\/api\/v1\/csv-grupos\/?$/ },
 ];
 
 /** O que qualquer pessoa abre: vitrine, bio, links dos grupos, entrar, instalar, termos e os desenhos. */

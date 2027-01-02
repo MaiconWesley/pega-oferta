@@ -35,6 +35,22 @@ const ITENS = [
   },
   {
     icone: ListPlus,
+    nome: "Coletor ML — Ofertas por Grupo (Chrome)",
+    versao: "v1.1.0",
+    serve:
+      "Coleta ofertas do Mercado Livre dos 3 grupos (Papelaria, Beleza/Casa/Cozinha, Moda Plusize/Beleza) às 06:40, 10:40, 14:40 e 18:40, envia para a fila deste painel com a sua tag e salva as linhas nas listas CSV dos grupos. O Chrome precisa estar aberto e logado no Mercado Livre nesses horários. Nunca clica em Favoritos.",
+    href: "/api/download/coletor-ml-ofertas-grupos-v1.1.0.zip",
+    arquivo: "coletor-ml-ofertas-grupos-v1.1.0.zip",
+    passos: [
+      "Baixe e extraia o arquivo numa pasta fixa.",
+      "Abra chrome://extensions, ligue o Modo do desenvolvedor e clique em Carregar sem compactação, escolhendo a pasta extraída. Para atualizar, substitua os arquivos da pasta e clique em recarregar.",
+      "Neste painel, crie uma chave em Conexões > Chaves, nível Mexer na fila.",
+      "Clique no ícone da extensão, confira o servidor deste painel, cole a chave e clique em Salvar.",
+      "Teste com o botão Coletar agora (teste) e confira na fila se os produtos entraram com a sua tag do Mercado Livre.",
+    ],
+  },
+  {
+    icone: ListPlus,
     nome: "Copiador de Listas do Mercado Livre (Chrome)",
     versao: "v1.6.0",
     serve:
