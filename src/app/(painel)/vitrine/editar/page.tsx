@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { ExternalLink, Save, Store } from "lucide-react";
-import type { ConfigVitrinePublica } from "@/lib/vitrine-publica";
+import type { ConfigVitrinePainel } from "@/lib/vitrine-painel";
 
-const CORES: Array<{ chave: keyof ConfigVitrinePublica["cores"]; nome: string }> = [
+const CORES: Array<{ chave: keyof ConfigVitrinePainel["cores"]; nome: string }> = [
   { chave: "primaria", nome: "Cor principal" },
   { chave: "destaque", nome: "Destaque" },
   { chave: "fundo", nome: "Fundo" },
@@ -23,34 +23,28 @@ const entrada: React.CSSProperties = {
 };
 
 export default function EditarVitrinePage() {
-  const [config, setConfig] = useState<ConfigVitrinePublica | null>(null);
-  const [site, setSite] = useState("");
-  const [fonte, setFonte] = useState("");
-  const [publicacaoLigada, setPublicacaoLigada] = useState(false);
+  const [config, setConfig] = useState<ConfigVitrinePainel | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [recado, setRecado] = useState<{ ok: boolean; texto: string } | null>(null);
 
   useEffect(() => {
-    fetch("/api/vitrine-publica")
+    fetch("/api/vitrine-painel")
       .then((r) => r.json())
       .then((d) => {
         setConfig(d.config);
-        setSite(d.site || "");
-        setFonte(d.fonte || "");
-        setPublicacaoLigada(Boolean(d.publicacaoLigada));
       })
       .catch(() => setRecado({ ok: false, texto: "Não consegui carregar a configuração da vitrine." }));
   }, []);
 
   if (!config) return <p style={{ padding: 24 }}>Carregando a edição da vitrine…</p>;
 
-  const mudar = (parte: Partial<ConfigVitrinePublica>) => setConfig({ ...config, ...parte });
+  const mudar = (parte: Partial<ConfigVitrinePainel>) => setConfig({ ...config, ...parte });
 
   async function salvar() {
     setSalvando(true);
     setRecado(null);
     try {
-      const r = await fetch("/api/vitrine-publica", {
+      const r = await fetch("/api/vitrine-painel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ config }),
@@ -58,11 +52,7 @@ export default function EditarVitrinePage() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erro || "erro");
       if (d.config) setConfig(d.config);
-      setRecado(
-        d.publicada
-          ? { ok: true, texto: "Salvo e publicado na vitrine pública." }
-          : { ok: false, texto: d.detalhe || "Salvo neste painel, mas ainda não publicado no site." }
-      );
+      setRecado({ ok: true, texto: "Salvo. A vitrine do painel já está com a nova configuração." });
     } catch {
       setRecado({ ok: false, texto: "Não consegui salvar. Confira a conexão e tente de novo." });
     } finally {
@@ -77,14 +67,9 @@ export default function EditarVitrinePage() {
           <Store aria-hidden /> Editar vitrine
         </h1>
         <p style={{ margin: 0, opacity: 0.85 }}>
-          Banner, cores, estilo e redes da vitrine pública{site ? <> em <a href={site} target="_blank" rel="noreferrer">{site.replace("https://", "")} <ExternalLink size={13} aria-hidden /></a></> : null}.
-          A lista de produtos continua vindo do CSV de papelaria, atualizada nas rodadas.
-        </p>
-        <p style={{ margin: 0, opacity: 0.85 }}>
-          {publicacaoLigada
-            ? "Publicação ligada: ao salvar, a mudança vai para o site."
-            : "Publicação ainda não ligada: ao salvar, fica guardado neste painel até ligar o KV e o token do site."}
-          {fonte ? ` Fonte atual no site: ${fonte === "compartilhada" ? "configuração publicada" : "padrão do site"}.` : ""}
+          Banner, cores, estilo e redes da vitrine deste painel, em{" "}
+          <a href="/vitrine" target="_blank" rel="noreferrer">/vitrine <ExternalLink size={13} aria-hidden /></a>.
+          Ao salvar, a mudança vale na hora nessa vitrine.
         </p>
       </header>
 
@@ -126,7 +111,7 @@ export default function EditarVitrinePage() {
         <h2 style={{ fontSize: 18, margin: 0 }}>Estilo e cores</h2>
         <label style={campo}>
           Estilo dos produtos
-          <select style={entrada} value={config.estilo} onChange={(e) => mudar({ estilo: e.target.value as ConfigVitrinePublica["estilo"] })}>
+          <select style={entrada} value={config.estilo} onChange={(e) => mudar({ estilo: e.target.value as ConfigVitrinePainel["estilo"] })}>
             <option value="classico">Clássico</option>
             <option value="grande">Grande</option>
             <option value="lista">Lista</option>
@@ -152,7 +137,7 @@ export default function EditarVitrinePage() {
 
       <section style={{ display: "grid", gap: 12 }}>
         <h2 style={{ fontSize: 18, margin: 0 }}>Redes sociais</h2>
-        <p style={{ margin: 0, opacity: 0.85, fontSize: 14 }}>O botão flutuante da vitrine mostra as redes com link preenchido.</p>
+        <p style={{ margin: 0, opacity: 0.85, fontSize: 14 }}>A vitrine mostra as redes com link preenchido.</p>
         {config.redes.map((rede, i) => (
           <label key={`${rede.nome}-${i}`} style={campo}>
             {rede.nome}
@@ -167,7 +152,7 @@ export default function EditarVitrinePage() {
             />
           </label>
         ))}
-        {config.redes.length === 0 && <p style={{ margin: 0, opacity: 0.85 }}>Nenhuma rede carregada do site ainda.</p>}
+        {config.redes.length === 0 && <p style={{ margin: 0, opacity: 0.85 }}>Nenhuma rede cadastrada ainda.</p>}
       </section>
 
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>

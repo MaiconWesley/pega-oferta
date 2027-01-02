@@ -5,6 +5,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { Search } from "lucide-react";
 import { AvatarLogo } from "@/components/ui/avatar-logo";
 import { ESTILOS_LOJA } from "@/lib/cupom-arte";
+import type { ConfigVitrinePainel } from "@/lib/vitrine-painel";
 
 interface OfertaNaVitrine {
   id: string;
@@ -99,7 +100,7 @@ function Produto({ o }: { o: OfertaNaVitrine }) {
 }
 
 /** A fachada da loja: toldo, letreiro, cupons no balcao e os produtos com etiqueta. */
-export function Vitrine({ nome, frase, arroba, logo, dono, cupons, ofertas }: { nome: string; frase: string; arroba: string; logo: string; dono: boolean; cupons: CupomNaVitrine[]; ofertas: OfertaNaVitrine[] }) {
+export function Vitrine({ nome, frase, arroba, logo, dono, config, cupons, ofertas }: { nome: string; frase: string; arroba: string; logo: string; dono: boolean; config: ConfigVitrinePainel; cupons: CupomNaVitrine[]; ofertas: OfertaNaVitrine[] }) {
   const [busca, setBusca] = useState("");
   const [loja, setLoja] = useState("");
   const [quantas, setQuantas] = useState(24);
@@ -112,8 +113,22 @@ export function Vitrine({ nome, frase, arroba, logo, dono, cupons, ofertas }: { 
     });
   }, [ofertas, busca, loja]);
 
+  const redes = config.redes.filter((r) => r.link);
+  const banner = config.banner;
+  const mostrarBanner = banner.mostrar && Boolean(banner.titulo || banner.subtitulo || banner.imagem);
   return (
-    <div className="vt">
+    <div
+      className={`vt vt-estilo-${config.estilo}`}
+      style={
+        {
+          "--vt-primaria": config.cores.primaria,
+          "--vt-destaque": config.cores.destaque,
+          "--vt-fundo": config.cores.fundo,
+          "--vt-texto": config.cores.texto,
+          "--vt-botao": config.cores.botao,
+        } as CSSProperties
+      }
+    >
       <div className="vt-toldo" aria-hidden />
       {dono && (
         <>
@@ -131,6 +146,31 @@ export function Vitrine({ nome, frase, arroba, logo, dono, cupons, ofertas }: { 
         {frase && <p>{frase}</p>}
         {arroba && <b>{arroba}</b>}
       </header>
+
+      {mostrarBanner && (
+        <section className="vt-banner" aria-label="Destaque">
+          {banner.imagem && <img src={banner.imagem} alt="" />}
+          <div>
+            {banner.titulo && <strong>{banner.titulo}</strong>}
+            {banner.subtitulo && <p>{banner.subtitulo}</p>}
+            {banner.link && banner.botaoTexto && (
+              <a href={banner.link} target="_blank" rel="noreferrer" className="vt-banner-botao">
+                {banner.botaoTexto}
+              </a>
+            )}
+          </div>
+        </section>
+      )}
+      {redes.length > 0 && (
+        <nav className="vt-redes" aria-label="Redes sociais">
+          {redes.map((r) => (
+            <a key={r.nome} href={r.link} target="_blank" rel="noreferrer">
+              {r.logo ? <img src={r.logo} alt="" /> : null}
+              {r.nome}
+            </a>
+          ))}
+        </nav>
+      )}
 
       <main>
         {cupons.length > 0 && (

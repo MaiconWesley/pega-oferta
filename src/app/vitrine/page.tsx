@@ -6,6 +6,7 @@ import { enderecoDaLogo, getConfigOperacao, type Oferta } from "@/lib/db";
 import { getDbV3, isMenorPrecoHistorico, type Cupom } from "@/lib/db-v3";
 import { getDbQuebra } from "@/lib/quebra";
 import { chaveDoProduto } from "@/lib/quebra-banco";
+import { CONFIG_VITRINE_PADRAO, lerConfigVitrinePainel } from "@/lib/vitrine-painel";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function PaginaVitrine() {
       arroba={config.arroba_marca}
       logo={enderecoDaLogo(config.logo_data_url)}
       dono={Boolean(await usuarioAtual())}
+      config={lerConfigVitrinePainel() ?? CONFIG_VITRINE_PADRAO}
       cupons={cupons.map(({ id, codigo, loja, descricao, status }) => ({ id, codigo, loja, descricao, status }))}
       ofertas={ofertas.map((o) => ({
         id: o.id,
