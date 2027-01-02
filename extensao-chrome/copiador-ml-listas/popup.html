@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Copiador de Listas ML</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>🛒 Copiador de Listas ML</h1>
+  <p id="status">Carregando…</p>
+</header>
+
+<section>
+  <label class="row"><input type="checkbox" id="enabled"> <b>Escutar de hora em hora</b></label>
+  <div class="grid">
+    <label>Intervalo (min)<input type="number" id="intervalMin" min="15" max="1440" step="5"></label>
+    <label>Máx. por rodada<input type="number" id="maxPerRun" min="1" max="200"></label>
+    <label>Pausa entre itens (s)<input type="number" id="delaySec" min="1" max="60"></label>
+    <label class="row"><input type="checkbox" id="visibleTab"> Aba visível</label>
+  </div>
+</section>
+
+<section>
+  <h2>Minha lista (destino)</h2>
+  <label>URL da minha lista<input type="url" id="destinationUrl" placeholder="https://myaccount.mercadolivre.com.br/bookmarks/wishlist/hub/detail/…"></label>
+  <label>Nome exato da lista (como aparece ao salvar um produto)
+    <input type="text" id="destinationName" placeholder="Melina e Biel" value="Melina e Biel">
+  </label>
+  <p class="hint">O nome é o que a extensão procura no diálogo “adicionar a uma lista”. Pré-preenchido com “Melina e Biel”; se apagar, volta a esse nome ao salvar.</p>
+</section>
+
+<section>
+  <h2>Listas fonte</h2>
+  <div id="sources"></div>
+  <button id="addSource" class="secondary">+ Adicionar fonte</button>
+</section>
+
+<section class="actions">
+  <button id="save">Salvar</button>
+  <button id="test1" class="secondary">Testar copiar 1</button>
+  <button id="run" class="secondary">Rodar agora</button>
+  <button id="diag" class="secondary">Diagnosticar</button>
+  <button id="stop" class="danger">Parar</button>
+</section>
+
+<section>
+  <h2>Registro</h2>
+  <div id="log"></div>
+  <button id="clear" class="secondary small">Limpar histórico</button>
+</section>
+
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "popup.html",
+    "default_title": "Coletor ML — Ofertas por Grupo"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "content.js"
+      ],
+      "matches": [
+        "https://*.mercadolivre.com.br/*",
+        "https://mercadolivre.com.br/*"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "description": "Coleta ofertas do Mercado Livre por categoria dos 3 grupos (Papelaria, Beleza/Casa/Cozinha, Moda Plusize/Beleza) nos horários 06:40, 10:40, 14:40 e 18:40 (10 minutos antes das rodadas Shopee das :50), envia para a fila do painel Pega Oferta e para o endpoint csv-grupos do painel, para os produtos entrarem também nas listas CSV dos grupos. Para e avisa se o ML pedir verificação.",
+  "host_permissions": [
+    "https://*.mercadolivre.com.br/*",
+    "https://mercadolivre.com.br/*",
+    "https://ofertas.mwms.com.br/*",
+    "https://vivi.mwms.com.br/*",
+    "https://neli.mwms.com.br/*"
+  ],
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "name": "Coletor ML — Ofertas por Grupo",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "scripting",
+    "notifications",
+    "downloads"
+  ],
+  "version": "1.1.0"
+}

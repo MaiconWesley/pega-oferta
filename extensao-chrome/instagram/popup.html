@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: system-ui, sans-serif; width: 320px; padding: 14px; }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  label { display: block; font-size: 12px; margin: 10px 0 4px; color: #444; }
+  input[type="text"], input[type="number"] { width: 100%; box-sizing: border-box; padding: 7px; }
+  .linha { display: flex; gap: 8px; }
+  .linha > div { flex: 1; }
+  button { width: 100%; padding: 9px; margin-top: 12px; border: 0; border-radius: 8px;
+           background: #d62976; color: #fff; font-weight: 600; cursor: pointer; }
+  button.secundario { background: #eee; color: #222; }
+  button:disabled { opacity: .5; cursor: default; }
+  #statusAutomacao { font-size: 13px; font-weight: 600; padding: 8px 10px;
+                     border-radius: 8px; margin-bottom: 10px; background: #eee; color: #444; }
+  #statusAutomacao.rodando { background: #e2f5e9; color: #137333; }
+  #statusAutomacao.pausada { background: #fef3c7; color: #92400e; }
+  #pausar.pausada { background: #137333; }
+  #estado { font-size: 12px; color: #555; margin-top: 10px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Publicador Automático Instagram</h1>
+<div id="statusAutomacao">Carregando estado…</div>
+<button id="pausar" class="secundario">Pausar automação</button>
+<label><input type="checkbox" id="ativo"> Automático ligado</label>
+<label>ID do arquivo da fila no Google Drive</label>
+<input type="text" id="filaDriveId" placeholder="cole o ID de fila-publicacao.json">
+<div class="linha">
+  <div><label>Intervalo mín. (min)</label><input type="number" id="intervaloMin" min="5"></div>
+  <div><label>Intervalo máx. (min)</label><input type="number" id="intervaloMax" min="10"></div>
+</div>
+<div class="linha">
+  <div><label>Máx. por rodada</label><input type="number" id="maxPorRodada" min="1" max="20"></div>
+  <div><label>Máx. por dia</label><input type="number" id="maxPorDia" min="1" max="20"></div>
+  <div><label>Pausa mín. (seg)</label><input type="number" id="pausaMinSeg" min="10"></div>
+  <div><label>Pausa máx. (seg)</label><input type="number" id="pausaMaxSeg" min="20"></div>
+</div>
+<div class="linha">
+  <div><label>Publicar a partir das</label><input type="number" id="horaInicio" min="0" max="23"></div>
+  <div><label>Até às</label><input type="number" id="horaFim" min="1" max="24"></div>
+</div>
+<button id="salvar" class="secundario">Salvar configuração</button>
+<button id="rodar">Publicar pendentes agora</button>
+<div id="estado"></div>
+<script src="popup.js"></script>
+</body>
+</html>

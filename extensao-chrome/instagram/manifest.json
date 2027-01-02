@@ -1,0 +1,35 @@
+{
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Publicador Instagram"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "content.js"
+      ],
+      "matches": [
+        "https://*.instagram.com/*"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "description": "Verifica a fila de publicação no Google Drive e publica posts automaticamente no Instagram.",
+  "host_permissions": [
+    "https://*.instagram.com/*",
+    "https://drive.google.com/*",
+    "https://drive.usercontent.google.com/*"
+  ],
+  "manifest_version": 3,
+  "name": "Publicador Automático Instagram — Afiliado Shopee",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "scripting"
+  ],
+  "version": "1.0.5"
+}

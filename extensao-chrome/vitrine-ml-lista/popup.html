@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vitrine → Lista ML</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>🛍️ Vitrine → Lista ML</h1>
+  <p id="status">Carregando…</p>
+</header>
+
+<section>
+  <label class="row"><input type="checkbox" id="enabled"> <b>Checar a vitrine de hora em hora</b></label>
+  <div class="grid">
+    <label>Intervalo (min)<input type="number" id="intervalMin" min="15" max="1440" step="5"></label>
+    <label>Máx. por rodada<input type="number" id="maxPerRun" min="1" max="200"></label>
+    <label>Pausa entre itens (s)<input type="number" id="delaySec" min="1" max="60"></label>
+    <label class="row"><input type="checkbox" id="visibleTab"> Aba visível</label>
+  </div>
+</section>
+
+<section>
+  <h2>Vitrine (fonte)</h2>
+  <label>URL da vitrine do site de ofertas<input type="url" id="vitrineUrl" placeholder="https://ofertas.mwms.com.br/vitrine"></label>
+  <p class="hint">A extensão filtra <b>Mercado Livre</b> na vitrine, carrega todos os produtos (“Ver mais” até o fim) e pula os marcados “Acabou”. Shopee/Amazon/etc. não entram.</p>
+</section>
+
+<section>
+  <h2>Minha lista (destino)</h2>
+  <label>URL da minha lista<input type="url" id="destinationUrl" placeholder="https://myaccount.mercadolivre.com.br/bookmarks/wishlist/hub/detail/…"></label>
+  <label>Nome exato da lista (como aparece ao salvar um produto)
+    <input type="text" id="destinationName" placeholder="Minhas Recomendações" value="Minhas Recomendações">
+  </label>
+  <p class="hint">Destino: <b>Minhas Recomendações</b> (não Favoritos, não outra lista). Na página do produto, a extensão clica primeiro no botão direto <b>“Adicionar a Minhas Recomendações”</b>, abaixo de “Comprar agora” / “Adicionar ao carrinho”, e confere que ele mudou para adicionado. Se esse botão não aparecer, tenta o diálogo “Adicionar a uma lista”; se a lista não aparecer lá, <b>não confirma nada</b> e o registro mostra as opções vistas.</p>
+</section>
+
+<section class="actions">
+  <button id="save">Salvar</button>
+  <button id="test1" class="secondary">Testar adicionar 1</button>
+  <button id="run" class="secondary">Rodar agora</button>
+  <button id="diag" class="secondary">Diagnosticar vitrine</button>
+  <button id="stop" class="danger">Parar</button>
+</section>
+
+<section>
+  <h2>Registro</h2>
+  <div id="log"></div>
+  <button id="clear" class="secondary small">Limpar histórico</button>
+</section>
+
+<script src="popup.js"></script>
+</body>
+</html>

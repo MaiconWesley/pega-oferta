@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: system-ui, sans-serif; width: 340px; margin: 12px; font-size: 14px; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 7px; }
+  button { margin: 10px 6px 0 0; padding: 8px 12px; cursor: pointer; }
+  #status { margin-top: 10px; white-space: pre-wrap; }
+  #log { margin-top: 10px; font-size: 12px; color: #444; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+  .hint { font-size: 12px; color: #555; }
+</style>
+</head>
+<body>
+  <h3 style="margin:0">Coletor ML — Ofertas por Grupo</h3>
+  <p class="hint">Coleta nos horários 06:40, 10:40, 14:40 e 18:40 (10 minutos antes das rodadas Shopee das :50), 8 por grupo em cada rodada. Envia para a fila do painel, que converte o link com a sua tag, e salva a linha para a lista CSV do grupo — a rotina das :50 mescla no CSV do Drive (papelaria também na planilha). Se o painel não responder, a linha fica pendente e é reenviada na rodada seguinte. O Chrome precisa estar aberto e logado no Mercado Livre nesses horários.</p>
+  <label><input type="checkbox" id="enabled"> Coleta automática ligada</label>
+  <label>Servidor do painel</label>
+  <input type="text" id="servidor" value="https://ofertas.mwms.com.br">
+  <label>Chave da API do painel</label>
+  <input type="password" id="token" placeholder="painel → Conexões → Chaves (Mexer na fila)">
+  <div>
+    <button id="salvar">Salvar</button>
+    <button id="rodar">Coletar agora (teste)</button>
+    <button id="csv">Exportar CSV</button>
+  </div>
+  <div id="status"></div>
+  <div id="log"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
