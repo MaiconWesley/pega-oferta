@@ -13,7 +13,7 @@ const ARQUIVOS: Record<string, string> = {
   "lancar-oferta.apk": "application/vnd.android.package-archive",
   "copiador-listas-ml-v1.6.0.zip": "application/zip",
   "vitrine-lista-ml-v1.4.0.zip": "application/zip",
-  "coletor-ml-ofertas-grupos-v1.1.0.zip": "application/zip",
+  "coletor-ml-ofertas-grupos-v1.1.1.zip": "application/zip",
 };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ arquivo: string }> }) {

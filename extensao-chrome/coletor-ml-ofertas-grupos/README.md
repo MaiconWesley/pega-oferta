@@ -49,3 +49,12 @@ O botão **Exportar CSV** baixa **1 arquivo por grupo**, com nome e header
 exatos da lista correspondente: `produtos-achadinhos.csv` (papelaria,
 13 colunas), `produtos-beleza-casa-cozinha.csv` e
 `produtos-moda-plusize.csv` (16 colunas).
+
+## v1.1.1 — coleta central, publicação por painel
+
+A coleta dos 3 grupos acontece só pelo painel ofertas. Como cada painel
+publica só o grupo dele (ofertas = Beleza/Casa/Cozinha, neli = Moda
+Plusize, vivi = Papelaria), a extensão só manda direto para a fila do
+ofertas os itens de Beleza/Casa/Cozinha. Papelaria e Moda Plusize vão
+apenas para a lista CSV do grupo e chegam aos painéis deles pela fonte
+CSV configurada em cada um.

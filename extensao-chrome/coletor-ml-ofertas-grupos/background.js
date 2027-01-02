@@ -183,7 +183,14 @@ async function rodada(motivo) {
       let enviados = 0;
       let csvOk = 0;
       for (const item of coletados) {
-        const ok = await enviarAoPainel(config, item).catch(() => false);
+        // Coleta centralizada no painel ofertas, mas cada painel publica
+        // só o grupo dele: ofertas = Beleza/Casa/Cozinha, neli = Moda
+        // Plusize, vivi = Papelaria. Só o grupo do ofertas entra direto
+        // na fila dele; papelaria e moda vão apenas para a lista CSV e
+        // chegam aos painéis deles pela fonte CSV de cada um.
+        const ok = item.grupo === 'beleza-casa-cozinha'
+          ? await enviarAoPainel(config, item).catch(() => false)
+          : false;
         if (ok) enviados++;
         // Também salva a linha na lista CSV do grupo (via painel). Se o
         // endpoint falhar/404, a linha fica pendente e é reenviada na

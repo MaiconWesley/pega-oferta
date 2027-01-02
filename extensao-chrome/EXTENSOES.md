@@ -6,7 +6,7 @@ ofertas/afiliado ficam em subpastas, uma por extensão:
 
 | Pasta | Extensão | Versão |
 |---|---|---|
-| `coletor-ml-ofertas-grupos/` | Coletor ML — Ofertas por Grupo | 1.1.0 |
+| `coletor-ml-ofertas-grupos/` | Coletor ML — Ofertas por Grupo | 1.1.1 |
 | `copiador-ml-listas/` | Copiador de Listas do Mercado Livre | 1.6.0 |
 | `vitrine-ml-lista/` | Vitrine Ofertas para Lista do Mercado Livre (Minhas Recomendações) | 1.4.0 |
 | `pinterest-pin-a-pin/` | Pinterest Pin a Pin | 1.1.2 |
